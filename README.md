@@ -53,7 +53,7 @@ The two SVG previews loop through a sample flight. They use the same [simulation
 The React and Three.js client runs the calculations in the browser. The Worker uses D1 for saved runs and identifies each browser with a cookie. Clearing the cookie disconnects that browser from its previous server history.
 
 1. Sign in with `npx wrangler login` and create the database with `npx wrangler d1 create ballisticsim`.
-2. Replace the placeholder database ID in [wrangler.toml](wrangler.toml) with the returned ID. Keep the binding named `DB`.
+2. For a separate deployment, replace the production database ID in [wrangler.toml](wrangler.toml) with the returned ID. Keep the binding named `DB`.
 3. Apply [schema.sql](schema.sql) and deploy.
 
 ```sh

@@ -7,4 +7,4 @@ run_worker_first = ["/api/*"]
 [[d1_databases]]
 binding = "DB"
 database_name = "ballisticsim"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "22287b2d-fe07-43b0-aada-e08bdf9addc4"
