@@ -18,21 +18,21 @@ export default function Ground({ points, progress, side, onPick }: Props) {
     const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
     renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;cursor:crosshair'; el.appendChild(renderer.domElement);
-    scene.add(new THREE.HemisphereLight(0xeaf8ff, 0x42612e, 2.1)); const sun=new THREE.DirectionalLight(0xfff4d8,3); sun.position.set(-35,60,22); scene.add(sun);
-    const ground=new THREE.Mesh(new THREE.PlaneGeometry(1600,1600),new THREE.MeshStandardMaterial({color:'#306942',roughness:1})); ground.rotation.x=-Math.PI/2;ground.position.y=-.12;scene.add(ground);
-    const oval=new THREE.Mesh(new THREE.CircleGeometry(53,96),new THREE.MeshStandardMaterial({color:'#307545',roughness:1}));oval.rotation.x=-Math.PI/2;oval.position.y=-.07;oval.scale.set(1.64,1.12,1);scene.add(oval);
-    for(let i=0;i<12;i++){const band=new THREE.Mesh(new THREE.RingGeometry(19+i*2.7,21.7+i*2.7,96,1,0,2*Math.PI),new THREE.MeshStandardMaterial({color:i%2?'#388547':'#307545',side:THREE.DoubleSide,roughness:1}));band.rotation.x=-Math.PI/2;band.position.y=-.054;band.scale.set(1.64,1.12,1);scene.add(band);}
+    scene.add(new THREE.HemisphereLight(0xeaf8ff, 0x42612e, 1.7)); const sun=new THREE.DirectionalLight(0xfff4d8,3); sun.position.set(-35,60,22); scene.add(sun);
+    const ground=new THREE.Mesh(new THREE.PlaneGeometry(1600,1600),new THREE.MeshStandardMaterial({color:'#1b593f',roughness:1})); ground.rotation.x=-Math.PI/2;ground.position.y=-.12;scene.add(ground);
+    const oval=new THREE.Mesh(new THREE.CircleGeometry(53,96),new THREE.MeshStandardMaterial({color:'#207047',roughness:1}));oval.rotation.x=-Math.PI/2;oval.position.y=-.07;oval.scale.set(1.64,1.12,1);scene.add(oval);
+    for(let i=0;i<12;i++){const band=new THREE.Mesh(new THREE.RingGeometry(19+i*2.7,21.7+i*2.7,96,1,0,2*Math.PI),new THREE.MeshStandardMaterial({color:i%2?'#278051':'#207047',side:THREE.DoubleSide,roughness:1}));band.rotation.x=-Math.PI/2;band.position.y=-.054;band.scale.set(1.64,1.12,1);scene.add(band);}
     const rope=new THREE.Mesh(new THREE.TorusGeometry(48.5,.16,8,160),new THREE.MeshStandardMaterial({color:'#fff8df'}));rope.rotation.x=Math.PI/2;rope.scale.set(1.64,1.12,1);rope.position.y=.12;scene.add(rope);
     // Pitch axis follows the shot: striker at x=0, non-striker at x=-20.
     const pitch=new THREE.Mesh(new THREE.BoxGeometry(23,.12,3.3),new THREE.MeshStandardMaterial({color:'#c8a574',roughness:1}));pitch.position.set(-9,.02,0);scene.add(pitch);
     for(const x of [-19,1]){const crease=new THREE.Mesh(new THREE.BoxGeometry(.16,.035,4),new THREE.MeshStandardMaterial({color:'#fff1d0'}));crease.position.set(x,.1,0);scene.add(crease);for(const z of [-.22,0,.22]){const stump=new THREE.Mesh(new THREE.CylinderGeometry(.055,.065,1.05,10),new THREE.MeshStandardMaterial({color:'#f4e3bd'}));stump.position.set(x,.62,z);scene.add(stump);}}
     // Open front apron keeps the striker's view clear; tiered seating wraps the far half of the oval.
-    const colors=['#286e98','#d9a735','#bb443d','#e7e5d7'];
-    for(let row=0;row<6;row++){const r=57+row*1.6;const arc=new THREE.Mesh(new THREE.TorusGeometry(r,1.15,6,120,Math.PI*1.18),new THREE.MeshStandardMaterial({color:colors[row%4],roughness:.85}));arc.rotation.x=-Math.PI/2;arc.rotation.z=-Math.PI*.09;arc.position.set(0,1.2+row*1.45,-4);arc.scale.set(1.65,1.1,1);scene.add(arc);}
+    const colors=['#163b38','#ebede4','#296159','#236052'];
+    for(let row=0;row<6;row++){const r=57+row*1.6;const arc=new THREE.Mesh(new THREE.TorusGeometry(r,.94,4,160,Math.PI*1.18),new THREE.MeshStandardMaterial({color:colors[row%4],roughness:.85}));arc.rotation.x=-Math.PI/2;arc.rotation.z=-Math.PI*.09;arc.position.set(0,1.2+row*1.45,-4);arc.scale.set(1.65,1.1,1);scene.add(arc);}
     for(const [x,z] of [[-36,-56],[50,-54],[90,-28]]){const pole=new THREE.Mesh(new THREE.CylinderGeometry(.22,.45,24,8),new THREE.MeshStandardMaterial({color:'#d7e0df',metalness:.45,roughness:.4}));pole.position.set(x,12,z);scene.add(pole);const bar=new THREE.Mesh(new THREE.BoxGeometry(5,.8,.7),new THREE.MeshStandardMaterial({color:'#eff7f5',emissive:'#fff6ce',emissiveIntensity:.6}));bar.position.set(x,24,z);scene.add(bar);}
-    const pathMat=new THREE.MeshBasicMaterial({color:'#ffffff'}), ball=new THREE.Mesh(new THREE.SphereGeometry(.62,24,16),new THREE.MeshStandardMaterial({color:'#d6312b',roughness:.35}));scene.add(ball);
+    const pathMat=new THREE.MeshBasicMaterial({color:'#ffffff'}), ball=new THREE.Mesh(new THREE.SphereGeometry(.8,24,16),new THREE.MeshStandardMaterial({color:'#b41026',roughness:.35}));scene.add(ball);
     const marker=new THREE.Mesh(new THREE.RingGeometry(1.1,1.42,40),new THREE.MeshBasicMaterial({color:'#fff4c1',side:THREE.DoubleSide}));marker.rotation.x=-Math.PI/2;marker.position.y=.08;scene.add(marker);
-    const dots:THREE.Mesh[]=[];for(let i=0;i<60;i++){const d=new THREE.Mesh(new THREE.SphereGeometry(.25,8,6),pathMat);scene.add(d);dots.push(d);}
+    const dots:THREE.Mesh[]=[];for(let i=0;i<60;i++){const d=new THREE.Mesh(new THREE.SphereGeometry(.20,8,6),pathMat);scene.add(d);dots.push(d);}
     const defaults:GroundPoint[]=[{x:0,y:1,t:0},{x:30,y:15,t:.5},{x:60,y:0,t:1}];
     let latest:[GroundPoint[],number,boolean]=[points,progress,side];const update=(input:GroundPoint[],prog:number,isSide:boolean)=>{latest=[input,prog,isSide];const pts=input.length>=2?input:defaults;const end=pts[pts.length-1];const range=Math.max(20,Math.abs(end.x));const w=Math.max(1,el.clientWidth),h=Math.max(1,el.clientHeight),aspect=w/h;
       // Framing uses the tighter horizontal/vertical constraint, with generous margins.

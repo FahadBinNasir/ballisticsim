@@ -1,8 +1,59 @@
 # BallisticSim
-Use Node 24. Run npm ci and npm run dev. Build with npm run build. Local history uses browser storage. Run npm test and python check.py for independent checks.
 
-The model uses constant quadratic drag, uniform horizontal wind, gravity 9.80665 m/s² and air density 1.225 kg/m³. Diameter and mass inputs use mm and g. The default drag coefficient 0.45 is illustrative. First contact is linearly interpolated. The fixed-angle bisection solver uses RK4 from 0.1 to 80 m/s. Graphics enlarge the ball. Numerical differences from a 0.001 s reference are not experimental errors.
+A cricket ball leaves the bat at 31 m/s, 35° above the ground. How far does it travel? Under the default conditions in BallisticSim, the first bounce is **65.34 m** away. Set the drag coefficient to zero and the same shot travels **94.18 m**.
 
-Analysis uses aggregate data from https://github.com/alittlefitness/HawkeyeStats (women's IPL, 1992 positive speed records with finite pitch positions) and frames 7–10 of extra_200_000000 from https://huggingface.co/datasets/Ranvin36/cricket-synth for synthetic interpolation. No live data calls.
+We built this simulator for our Numerical Analysis lab (GSL-321) at Bahria University, Karachi Campus.
 
-For eventual Cloudflare setup use npx wrangler d1 create ballisticsim, substitute the returned database_id in wrangler.toml, apply npx wrangler d1 execute ballisticsim --remote --file=schema.sql, then npm run build and npx wrangler deploy. No database has been provisioned. D1 uses a per-browser cookie, no account system. Review usage limits before public release.
+![A cricket ball halfway through a simulated flight, with adjustable launch conditions and a 65.34 m landing distance](assets/simulator.png)
+
+## Try a shot
+
+1. In **Forward**, type a speed and angle or drag the sliders. Press play, then scrub through the flight to inspect the arc.
+2. Open **Cricket ball & air** to change the mass, diameter or drag coefficient. Positive wind blows in the direction of the shot.
+3. Choose **Find speed** and enter a landing distance, or click the grass. The solver keeps the angle fixed and searches between 0.1 and 80 m/s.
+4. Save a run, change one setting and save again. **History** lets you restore runs and export the comparison as CSV.
+
+## Run locally
+
+Use Node.js 24 and npm. The simulator works locally without a Cloudflare account.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the local address printed by Vite. Local history is stored in the browser.
+
+| Command | Purpose |
+| --- | --- |
+| `npm test` | Check flight distances, the inverse solver and an unreachable target |
+| `python check.py` | Compare the Python RK4 calculation with the analytic result for flight without drag |
+| `npx tsc --noEmit` | Check the TypeScript source |
+| `npm run build` | Build the website in `dist/` |
+
+## What the analysis shows
+
+Try changing the time step from 0.2 s to 0.01 s. **Analysis** compares Euler, Improved Euler and RK4 with a separate RK4 run at 0.001 s. The differences show how the numerical methods behave as the time step changes. They do not measure agreement with a real shot.
+
+![Trajectory, numerical errors, iteration checkpoints and a cricket data example](assets/analysis.png)
+
+The [flight model](src/physics.ts) uses gravity of 9.80665 m/s², air density of 1.225 kg/m³ and quadratic drag relative to a constant horizontal wind. It linearly interpolates the first ground crossing. The default drag coefficient of 0.45 is an example value. Spin, swing and motion after the bounce are outside the model. The 3D view enlarges the ball for visibility.
+
+### Data sources
+
+- [HawkeyeStats](https://github.com/alittlefitness/HawkeyeStats) provides the women’s IPL bowling summary. We kept 1,992 records with positive speed and finite pitch coordinates. The app includes the summary only.
+- [Cricket-Synth](https://huggingface.co/datasets/Ranvin36/cricket-synth) provides the interpolation example. We use heights from frames 7–9 of `extra_200_000000` to estimate the height at frame 10, then compare it with the synthetic value.
+
+## Cloudflare deployment
+
+The React and Three.js client runs the calculations in the browser. The Worker uses D1 for saved runs and identifies each browser with a cookie. Clearing the cookie disconnects that browser from its previous server history.
+
+1. Sign in with `npx wrangler login` and create the database with `npx wrangler d1 create ballisticsim`.
+2. Replace the placeholder database ID in [wrangler.toml](wrangler.toml) with the returned ID. Keep the binding named `DB`.
+3. Apply [schema.sql](schema.sql) and deploy.
+
+```sh
+npx wrangler d1 execute ballisticsim --remote --file=schema.sql
+npm run build
+npx wrangler deploy
+```
