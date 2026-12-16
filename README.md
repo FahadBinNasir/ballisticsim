@@ -4,7 +4,7 @@ A cricket ball leaves the bat at 31 m/s, 35° above the ground. How far does it 
 
 We built this simulator for our Numerical Analysis lab (GSL-321) at Bahria University, Karachi Campus.
 
-![A cricket ball halfway through a simulated flight, with adjustable launch conditions and a 65.34 m landing distance](assets/simulator.png)
+![Animated cricket ball flight, with adjustable launch conditions and a 65.34 m landing distance](assets/simulator.svg)
 
 ## Try a shot
 
@@ -35,7 +35,7 @@ Open the local address printed by Vite. Local history is stored in the browser.
 
 Try changing the time step from 0.2 s to 0.01 s. **Analysis** compares Euler, Improved Euler and RK4 with a separate RK4 run at 0.001 s. The differences show how the numerical methods behave as the time step changes. They do not measure agreement with a real shot.
 
-![Trajectory, numerical errors, iteration checkpoints and a cricket data example](assets/analysis.png)
+![Animated trajectory comparison with numerical errors and cricket data](assets/analysis.svg)
 
 The [flight model](src/physics.ts) uses gravity of 9.80665 m/s², air density of 1.225 kg/m³ and quadratic drag relative to a constant horizontal wind. It linearly interpolates the first ground crossing. The default drag coefficient of 0.45 is an example value. Spin, swing and motion after the bounce are outside the model. The 3D view enlarges the ball for visibility.
 
@@ -43,6 +43,10 @@ The [flight model](src/physics.ts) uses gravity of 9.80665 m/s², air density of
 
 - [HawkeyeStats](https://github.com/alittlefitness/HawkeyeStats) provides the women’s IPL bowling summary. We kept 1,992 records with positive speed and finite pitch coordinates. The app includes the summary only.
 - [Cricket-Synth](https://huggingface.co/datasets/Ranvin36/cricket-synth) provides the interpolation example. We use heights from frames 7–9 of `extra_200_000000` to estimate the height at frame 10, then compare it with the synthetic value.
+
+## README animations
+
+The two SVG previews loop through a sample flight. They use the same [simulation code](src/physics.ts) as the dashboard and respect reduced-motion preferences. Run `node build-previews.mjs` with Node.js 24 to regenerate them.
 
 ## Cloudflare deployment
 

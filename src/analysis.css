@@ -1,1 +1,310 @@
-.analysis-panel{--ink:#f4f7fb;--muted:#91a2b5;--line:#26394d;--accent:#52e0ad;color:var(--ink);background:#101b28;border:1px solid #213247;border-radius:20px;padding:28px;box-shadow:0 18px 45px #07111d66;font:14px/1.45 Inter,ui-sans-serif,system-ui,sans-serif}.analysis-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:24px}.eyebrow{color:var(--accent);font-size:10px;letter-spacing:.18em;font-weight:800;margin:0 0 7px}.analysis-head h2{margin:0;font-size:25px;letter-spacing:-.03em}.lede{color:var(--muted);margin:7px 0 0}.status-pill{border:1px solid #2c5360;border-radius:999px;color:#b7f5dc;padding:7px 11px;font-size:11px}.status-pill i{display:inline-block;width:7px;height:7px;background:var(--accent);border-radius:50%;margin-right:7px}.analysis-grid{display:grid;grid-template-columns:1.25fr .95fr;gap:14px}.card{background:#142335;border:1px solid var(--line);border-radius:14px;padding:17px}.card-title{display:flex;justify-content:space-between;align-items:center;font-weight:700;margin-bottom:15px}.card-title small{color:var(--muted);font-size:11px;font-weight:500}.trajectory-card{grid-row:span 2}.trajectory-card svg{width:100%;height:220px;overflow:visible}.axis{stroke:#607389;stroke-width:1}.gridline{stroke:#26394d;stroke-width:1;stroke-dasharray:3 4}.trajectory{fill:none;stroke:var(--accent);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.endpoint{fill:var(--accent);stroke:#d8fff0;stroke-width:2}.trajectory-card text{fill:#71859a;font-size:9px}.metrics{display:flex;border-top:1px solid var(--line);padding-top:14px;gap:30px}.metrics b{display:block;font-size:18px}.metrics span{color:var(--muted);font-size:11px}.comparison-card table,.iteration-card table{width:100%;border-collapse:collapse;font-size:12px}.comparison-card th,.iteration-card th{text-align:left;color:var(--muted);font-size:10px;font-weight:600;padding-bottom:8px}.comparison-card td,.iteration-card td{padding:8px 4px;border-top:1px solid #24364a}.selected td{color:var(--accent);font-weight:700}.table-note,.source-note{color:var(--muted);font-size:11px;margin:12px 0 0}.big-stat{font-size:31px;font-weight:750;letter-spacing:-.04em}.big-stat em{font-style:normal;color:var(--muted);font-size:14px}.evidence-card p{color:var(--muted);font-size:12px}.bars{margin:15px 0}.bars span{display:block;background:linear-gradient(90deg,#245f59,#1d3b44);border-radius:4px;margin:5px 0;padding:4px 7px;font-size:10px;color:#d7fff1;white-space:nowrap}.bars b{float:right}.evidence-card a,.source-note a{color:var(--accent);text-decoration:none}.interpolation{margin-top:14px}.interp-content{display:flex;justify-content:space-between;align-items:center;gap:18px}.formula{color:#b6c7d8;font-family:ui-monospace,monospace;font-size:13px}.interp-result{text-align:right}.interp-result span,.interp-result small{display:block;color:var(--muted);font-size:11px}.interp-result b{display:block;color:var(--accent);font-size:23px}.report{color:#b6c7d8;font-size:12px;margin:17px 2px 0}.report strong{color:var(--ink)}@media(max-width:750px){.analysis-panel{padding:19px}.analysis-grid{grid-template-columns:1fr}.trajectory-card{grid-row:auto}.analysis-head{display:block}.status-pill{display:inline-block;margin-top:14px}.interp-content{display:block}.interp-result{text-align:left;margin-top:16px}}
+.analysis-panel {
+  --ink: #103d35;
+  --muted: #6d8078;
+  --line: #d9e2dc;
+  --red: #b34d43;
+  --gold: #b88735;
+  color: var(--ink);
+  background: #fbfaf5;
+  border: 1px solid #e2e5de;
+  border-radius: 18px;
+  padding: 26px;
+  box-shadow: 0 12px 30px #103d3512;
+  font:
+    14px/1.45 Inter,
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
+}
+.analysis-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 22px;
+}
+.analysis-head h2 {
+  margin: 0;
+  font-size: 25px;
+  letter-spacing: -0.03em;
+}
+.lede {
+  color: var(--muted);
+  margin: 6px 0 0;
+}
+.status-pill {
+  border: 1px solid #b7d0c3;
+  border-radius: 999px;
+  color: var(--ink);
+  padding: 7px 11px;
+  font-size: 11px;
+}
+.status-pill i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: var(--gold);
+  border-radius: 50%;
+  margin-right: 7px;
+}
+.analysis-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 0.95fr;
+  gap: 13px;
+}
+.card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+}
+.card-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 750;
+  margin-bottom: 13px;
+}
+.card-title small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.trajectory-card {
+  grid-row: span 2;
+}
+.trajectory-card svg {
+  width: 100%;
+  height: 220px;
+  overflow: visible;
+}
+.axis {
+  stroke: #799087;
+  stroke-width: 1;
+}
+.gridline {
+  stroke: #e1e8e2;
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+.trajectory {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.trajectory.euler {
+  stroke: #c36b5e;
+}
+.trajectory.improved-euler {
+  stroke: var(--gold);
+}
+.trajectory.rk4 {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+.hit-area {
+  fill: transparent;
+  cursor: crosshair;
+}
+.hover-line {
+  stroke: var(--red);
+  stroke-dasharray: 3 3;
+}
+.chart-wrap {
+  position: relative;
+}
+.chart-tip {
+  position: absolute;
+  right: 5px;
+  top: 3px;
+  background: #fff8e9;
+  border: 1px solid #e4c98f;
+  color: var(--ink);
+  padding: 4px 7px;
+  font-size: 10px;
+}
+.trajectory-card text {
+  fill: #789087;
+  font-size: 9px;
+}
+.legend {
+  display: flex;
+  gap: 15px;
+  font-size: 11px;
+  color: var(--muted);
+  margin: 3px 0 13px;
+}
+.legend i {
+  display: inline-block;
+  width: 18px;
+  border-top: 3px solid;
+  margin: 0 5px 3px 0;
+}
+.legend .euler {
+  border-color: #c36b5e;
+}
+.legend .improved-euler {
+  border-color: var(--gold);
+}
+.legend .rk4 {
+  border-color: var(--ink);
+}
+.metrics {
+  display: flex;
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+  gap: 28px;
+}
+.metrics b {
+  display: block;
+  font-size: 18px;
+}
+.metrics span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.comparison-card table,
+.iteration-card table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.comparison-card th,
+.iteration-card th {
+  text-align: left;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 650;
+  padding-bottom: 7px;
+}
+.comparison-card td,
+.iteration-card td {
+  padding: 7px 4px;
+  border-top: 1px solid #e7ece7;
+}
+.selected td {
+  color: var(--ink);
+  font-weight: 750;
+}
+.table-note,
+.source-note {
+  color: var(--muted);
+  font-size: 11px;
+  margin: 11px 0 0;
+}
+.big-stat {
+  font-size: 30px;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+}
+.big-stat em {
+  font-style: normal;
+  color: var(--muted);
+  font-size: 14px;
+}
+.evidence-card p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.bars {
+  margin: 14px 0;
+}
+.bars span {
+  display: block;
+  background: #edf2eb;
+  border-left: 3px solid var(--gold);
+  margin: 5px 0;
+  padding: 4px 7px;
+  font-size: 10px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.bars b {
+  float: right;
+}
+.evidence-card a,
+.source-note a {
+  color: var(--red);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.interpolation {
+  margin-top: 13px;
+}
+.interp-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+}
+.formula {
+  color: var(--ink);
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+}
+.interp-result {
+  text-align: right;
+}
+.interp-result span,
+.interp-result small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+.interp-result b {
+  display: block;
+  color: var(--red);
+  font-size: 23px;
+}
+.report {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 15px 2px 0;
+}
+@media (max-width: 750px) {
+  .analysis-panel {
+    padding: 18px;
+  }
+  .analysis-grid {
+    grid-template-columns: 1fr;
+  }
+  .trajectory-card {
+    grid-row: auto;
+  }
+  .analysis-head {
+    display: block;
+  }
+  .status-pill {
+    display: inline-block;
+    margin-top: 13px;
+  }
+  .interp-content {
+    display: block;
+  }
+  .interp-result {
+    text-align: left;
+    margin-top: 14px;
+  }
+}
+.analysis-panel .interpolation {
+  margin: 0;
+}
+.analysis-panel .interp-content {
+  display: grid;
+  gap: 20px;
+}
+.analysis-panel .interp-result {
+  text-align: left;
+}
+.analysis-panel .trajectory-card svg {
+  height: auto;
+  max-height: 340px;
+}
+.analysis-panel .analysis-grid {
+  align-items: stretch;
+}
+.analysis-panel .trajectory-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
