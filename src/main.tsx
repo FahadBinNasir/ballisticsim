@@ -4,22 +4,19 @@ import {
   Play,
   Pause,
   RotateCcw,
+  StepForward,
   Bookmark,
-  Download,
-  MoveHorizontal,
-  MoveVertical,
-  Timer,
-  Gauge,
-  MousePointer2,
-  Wind,
-  SlidersHorizontal,
   Box,
   ChartSpline,
   History,
+  Wind,
+  SlidersHorizontal,
 } from "lucide-react";
 import Ground from "./Ground";
 import Analysis from "./Analysis";
-import { simulate, solve, type Config } from "./physics";
+import Records, { type Run } from "./Records";
+import { simulate, solveDetailed, type Config } from "./physics";
+import { ball } from "./data.json";
 import "./style.css";
 const initial = {
   speed: 31,
@@ -31,110 +28,162 @@ const initial = {
   cd: 0.45,
   dt: 0.05,
 };
-type Run = {
-  c: Config;
-  date: string;
-  range: number;
-  time: number;
-  peak: number;
-};
+const methods = ["Euler", "Improved Euler", "RK4"],
+  colors = ["#ffbc94", "#ffdf55", "#70efff"];
 function Field({
   label,
+  value,
   min,
   max,
-  step,
-  value,
   unit,
   change,
+  defaultValue,
+  disabled = false,
 }: {
   label: string;
+  value: number;
   min: number;
   max: number;
-  step: number;
-  value: number;
   unit: string;
   change: (v: number) => void;
+  defaultValue: number;
+  disabled?: boolean;
 }) {
-  const [draft, set] = useState<string | null>(null);
-  function finish() {
-    if (draft !== null && draft.trim() && Number.isFinite(+draft))
-      change(Math.min(max, Math.max(min, +draft)));
-    set(null);
-  }
+  const [draft, D] = useState<string | null>(null);
+  const bad = draft !== null && (!draft.trim() || +draft < min || +draft > max);
   return (
     <div className="field">
       <div className="row">
         <span>{label}</span>
+        {value !== defaultValue && !disabled && (
+          <button
+            className="undo"
+            title={"Reset " + label + " to " + defaultValue}
+            onClick={() => {
+              change(defaultValue);
+              D(null);
+            }}
+          >
+            <RotateCcw size={14} />
+          </button>
+        )}
         <div className="entry">
           <input
-            aria-label={label}
             type="number"
             min={min}
             max={max}
+            disabled={disabled}
+            aria-label={label}
+            aria-invalid={bad}
             step="any"
-            value={draft ?? +value.toFixed(4)}
+            value={draft ?? +value.toFixed(6)}
             onFocus={(e) => e.target.select()}
             onChange={(e) => {
               const v = e.target.value;
-              set(v);
+              D(v);
               if (v && +v >= min && +v <= max) change(+v);
             }}
-            onBlur={finish}
+            onBlur={() => {
+              if (!bad) D(null);
+            }}
             onKeyDown={(e) => {
+              if (e.key === "Escape") D(null);
               if (e.key === "Enter") e.currentTarget.blur();
             }}
           />
           {unit}
         </div>
       </div>
+      {bad && (
+        <small role="alert">
+          Enter {min} to {max}. Current result uses {+value.toFixed(5)}.{" "}
+          <button onClick={() => D(null)}>Revert</button>
+        </small>
+      )}
       <input
+        disabled={disabled}
+        aria-label={label + " slider"}
         type="range"
+        min={min}
+        max={max}
+        step="any"
+        value={value}
         style={
           {
             "--fill": (100 * (value - min)) / (max - min) + "%",
           } as React.CSSProperties
         }
-        aria-label={label + " slider"}
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => change(+e.target.value)}
+        onChange={(e) => {
+          D(null);
+          change(+Number(e.target.value).toFixed(2));
+        }}
       />
     </div>
   );
 }
-const tabs = [Box, ChartSpline, History];
-const icons = [MoveHorizontal, MoveVertical, Timer, Gauge];
 function App() {
-  const [rate, Rate] = useState(1);
   const [page, P] = useState("Simulator"),
     [c, C] = useState(initial),
-    [target, T] = useState(60),
-    [inverse, I] = useState(false),
+    [target, T] = useState<number | null>(null),
+    [method, Method] = useState("RK4"),
     [side, S] = useState(false),
+    [fixed, F] = useState(false),
+    [science, G] = useState(true),
+    [compare, A] = useState(false),
     [play, B] = useState(false),
     [p, U] = useState(0),
-    [runs, H] = useState<Run[]>(() => JSON.parse(localStorage.runs || "[]")),
-    [msg, M] = useState("");
-  const speed = useMemo(
-    () => (inverse ? solve(c, target) : c.speed),
-    [inverse, c, target],
+    [rate, Rate] = useState(1),
+    [name, N] = useState(""),
+    [msg, M] = useState(""),
+    [status, Status] = useState(""),
+    [drawer, Drawer] = useState(false),
+    [version, V] = useState(0),
+    [pending, Pending] = useState(false);
+  const [runs, H] = useState<Run[]>(() => {
+    try {
+      return JSON.parse(localStorage.runs || "[]");
+    } catch {
+      return [];
+    }
+  });
+  const inverse = target !== null;
+  const solver = useMemo(
+    () => (target === null ? null : solveDetailed(c, target, method)),
+    [c, target, method],
   );
-  const config = useMemo(() => ({ ...c, speed: speed ?? c.speed }), [c, speed]);
-  const r = useMemo(() => simulate(config), [config]);
+  const valid = !inverse || !!solver;
+  const config = useMemo(
+    () => (solver ? { ...c, speed: solver.speed } : c),
+    [c, solver],
+  );
+  const r = useMemo(() => simulate(config, method), [config, method]);
+  const others = useMemo(
+    () =>
+      compare
+        ? methods.flatMap((m, i) =>
+            m === method
+              ? []
+              : [{ points: simulate(config, m).points, color: colors[i] }],
+          )
+        : [],
+    [config, method, compare],
+  );
   useEffect(() => {
     B(false);
     U(0);
     M("");
-  }, [c, target, inverse, page]);
+  }, [config, target, method]);
+  useEffect(() => {
+    B(false);
+    Drawer(false);
+  }, [page]);
   useEffect(() => {
     if (!play) return;
     let id = 0,
       start = performance.now(),
       base = p >= 1 ? 0 : p;
     function tick(now: number) {
-      let next = Math.min(1, base + ((now - start) * rate) / 1000 / r.time);
+      const next = Math.min(1, base + ((now - start) * rate) / 1000 / r.time);
       U(next);
       if (next < 1) id = requestAnimationFrame(tick);
       else B(false);
@@ -142,43 +191,6 @@ function App() {
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
   }, [play, r, rate]);
-  function slider(
-    k: keyof Config,
-    label: string,
-    min: number,
-    max: number,
-    step: number,
-    unit: string,
-  ) {
-    return (
-      <Field
-        key={k}
-        {...{ label, min, max, step, unit }}
-        value={c[k]}
-        change={(v) => C({ ...c, [k]: v })}
-      />
-    );
-  }
-  async function save() {
-    const item = {
-        c: config,
-        date: new Date().toISOString(),
-        range: r.range,
-        time: r.time,
-        peak: r.peak,
-      },
-      list = [item, ...runs].slice(0, 100);
-    localStorage.runs = JSON.stringify(list);
-    H(list);
-    M("Saved locally");
-    try {
-      const res = await fetch("/api/runs", {
-        method: "POST",
-        body: JSON.stringify(item),
-      });
-      if (res.status === 201) M("Saved");
-    } catch {}
-  }
   useEffect(() => {
     fetch("/api/runs")
       .then((a) => a.json())
@@ -187,44 +199,175 @@ function App() {
           H((old) =>
             Array.from(
               new Map([...old, ...items].map((x) => [x.date, x])).values(),
-            ).sort((a, b) => b.date.localeCompare(a.date)),
+            )
+              .sort((a, b) => b.date.localeCompare(a.date))
+              .slice(0, 100),
           );
       })
-      .catch(() => {});
+      .catch(() => Status("Local history only. Cloud history is unavailable."));
   }, []);
-  const csv = [
-    "date,speed_m_s,angle_deg,height_m,mass_g,diameter_mm,wind_m_s,cd,step_s,range_m,time_s,peak_m",
-    ...runs.map(({ date, c, range, time, peak }) =>
-      [
-        date,
-        c.speed,
-        c.angle,
-        c.height,
-        c.mass,
-        c.diameter,
-        c.wind,
-        c.cd,
-        c.dt,
-        range,
-        time,
-        peak,
-      ].join(","),
+  function store(list: Run[]) {
+    H(list);
+    try {
+      localStorage.runs = JSON.stringify(list);
+    } catch {
+      Status("Browser storage unavailable.");
+    }
+  }
+  async function save() {
+    if (!valid || pending) return;
+    const item = {
+      c: config,
+      name: name.trim(),
+      date: new Date().toISOString(),
+      method,
+      target,
+      range: r.range,
+      time: r.time,
+      peak: r.peak,
+    };
+    const last = runs[0];
+    if (
+      last &&
+      JSON.stringify({ ...last, date: "" }) ===
+        JSON.stringify({ ...item, date: "" })
+    ) {
+      M("Already saved");
+      return;
+    }
+    Pending(true);
+    store([item, ...runs].slice(0, 100));
+    M("Saved locally");
+    try {
+      const a = await fetch("/api/runs", {
+        method: "POST",
+        body: JSON.stringify(item),
+      });
+      if (a.status === 201) {
+        M("Saved");
+        Status("");
+      } else throw Error();
+    } catch {
+      M("Saved locally · cloud unavailable");
+    } finally {
+      Pending(false);
+    }
+  }
+  async function remove(x?: Run) {
+    const list = x ? runs.filter((i) => i.date !== x.date) : [];
+    try {
+      const a = await fetch("/api/runs", {
+        method: "DELETE",
+        body: JSON.stringify(x ? { date: x.date } : { all: true }),
+      });
+      if (!a.ok) throw Error();
+      Status("History updated.");
+    } catch {
+      if (
+        location.hostname !== "localhost" &&
+        location.hostname !== "127.0.0.1"
+      ) {
+        Status("Could not update cloud history. Please retry.");
+        return;
+      }
+      Status("Local history updated.");
+    }
+    store(list);
+    M("");
+  }
+  function restore(x?: Run) {
+    C(x ? x.c : { ...initial });
+    Method(x?.method || "RK4");
+    N(x?.name || "");
+    T(x?.target ?? null);
+    V((v) => v + 1);
+    P("Simulator");
+    B(false);
+    U(0);
+    M("");
+    if (!x) {
+      S(false);
+      F(false);
+      Rate(1);
+      A(false);
+      G(true);
+    }
+  }
+  function field(
+    k: keyof Config,
+    label: string,
+    min: number,
+    max: number,
+    unit: string,
+  ) {
+    return (
+      <Field
+        key={k + version}
+        {...{ label, min, max, unit }}
+        value={c[k]}
+        defaultValue={initial[k]}
+        disabled={k === "wind" && !c.cd}
+        change={(v) => C({ ...c, [k]: v })}
+      />
+    );
+  }
+  const time = p * r.time,
+    idx = Math.max(
+      1,
+      r.points.findIndex((x) => x.t >= time - 1e-9),
     ),
-  ].join("\n");
+    a = r.points[idx - 1],
+    b = r.points[idx],
+    fraction = (time - a.t) / (b.t - a.t);
+  const live = (k: "x" | "y" | "vx" | "vy") => a[k] + (b[k] - a[k]) * fraction;
+  const fail = (
+    <div className="fail">
+      <h2>Target outside the solved range</h2>
+      <p>
+        No speed between 0.1 and 80 m/s reaches {target?.toFixed(2)} m at{" "}
+        {c.angle}°. Change the distance or launch angle.
+      </p>
+      <button
+        onClick={() => {
+          P("Simulator");
+          Drawer(true);
+        }}
+      >
+        Edit settings
+      </button>
+    </div>
+  );
+  const stats = inverse
+    ? [
+        ["Required speed", config.speed, "m/s"],
+        ["Peak height", r.peak, "m"],
+        ["Flight time", r.time, "s"],
+        ["Target residual", Math.abs(r.range - target), "m"],
+      ]
+    : [
+        ["First landing", r.range, "m"],
+        ["Peak height", r.peak, "m"],
+        ["Flight time", r.time, "s"],
+        ["Initial speed", config.speed, "m/s"],
+      ];
   return (
     <>
       <header>
         <strong>
-          <i className="ball" /> BallisticSim
+          <i className="ball" />
+          BallisticSim
         </strong>
         <nav>
           {["Simulator", "Analysis", "History"].map((x, i) => (
             <button
               key={x}
+              aria-current={page === x ? "page" : undefined}
               className={page === x ? "active" : ""}
               onClick={() => P(x)}
             >
-              {React.createElement(tabs[i], { size: 17 })}
+              {React.createElement([Box, ChartSpline, History][i], {
+                size: 17,
+              })}
               {x}
             </button>
           ))}
@@ -232,97 +375,29 @@ function App() {
         <small>Cricket flight lab</small>
       </header>
       <main>
-        {page === "Analysis" ? (
-          <Analysis config={config} />
-        ) : page === "History" ? (
-          <section className="history">
-            <div className="row">
-              <h2>Saved experiments</h2>
-              {runs.length > 0 && (
-                <a
-                  download="runs.csv"
-                  href={
-                    "data:text/csv;charset=utf-8," + encodeURIComponent(csv)
-                  }
-                >
-                  <Download size={16} /> Export CSV
-                </a>
-              )}
-            </div>
-            {runs.length === 0 ? (
-              <div className="empty">
-                <History size={32} />
-                <h3>No saved flights yet</h3>
-                <p>
-                  Save a flight in the simulator to compare its results here.
-                </p>
-                <button onClick={() => P("Simulator")}>Open simulator</button>
-              </div>
-            ) : (
-              <div className="scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      {[
-                        "Saved",
-                        "Speed",
-                        "Angle",
-                        "Wind",
-                        "Range",
-                        "Peak",
-                        "Flight time",
-                        "",
-                      ].map((x) => (
-                        <th key={x}>{x}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {runs.map((x) => (
-                      <tr key={x.date}>
-                        <td>{new Date(x.date).toLocaleString()}</td>
-                        <td>{x.c.speed.toFixed(2)} m/s</td>
-                        <td>{x.c.angle}°</td>
-                        <td>{x.c.wind} m/s</td>
-                        <td>{x.range.toFixed(2)} m</td>
-                        <td>{x.peak.toFixed(2)} m</td>
-                        <td>{x.time.toFixed(2)} s</td>
-                        <td>
-                          <button
-                            onClick={() => {
-                              I(false);
-                              C(x.c);
-                              P("Simulator");
-                            }}
-                          >
-                            Restore
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
+        {page === "History" ? (
+          <Records
+            {...{ runs, restore, remove, status }}
+            open={() => P("Simulator")}
+          />
+        ) : page === "Analysis" ? (
+          valid ? (
+            <Analysis {...{ config, method, target, solver }} />
+          ) : (
+            fail
+          )
         ) : (
           <div className="layout">
-            <aside>
+            <aside className={drawer ? "open" : ""}>
               <div className="row">
                 <h2>
-                  <SlidersHorizontal size={19} /> Flight settings
+                  <SlidersHorizontal size={18} /> Flight settings
                 </h2>
-                <button
-                  title="Reset"
-                  onClick={() => {
-                    C({ ...initial });
-                    I(false);
-                    T(60);
-                    S(false);
-                    Rate(1);
-                  }}
-                >
-                  <RotateCcw size={16} />
+                <button title="Reset" onClick={() => restore()}>
+                  <RotateCcw size={17} />
+                </button>
+                <button className="mobile" onClick={() => Drawer(false)}>
+                  Done
                 </button>
               </div>
               <div className="toggle">
@@ -330,7 +405,14 @@ function App() {
                   <button
                     key={x}
                     className={inverse === !!i ? "active" : ""}
-                    onClick={() => I(!!i)}
+                    onClick={() => {
+                      if (!!i === inverse) return;
+                      if (i) T(Math.max(0.001, r.range));
+                      else {
+                        C(config);
+                        T(null);
+                      }
+                    }}
                   >
                     {x}
                   </button>
@@ -338,46 +420,82 @@ function App() {
               </div>
               {inverse ? (
                 <Field
+                  key={"target" + version}
                   label="Landing distance"
-                  min={2}
-                  max={120}
-                  step={0.1}
-                  value={target}
+                  min={0.001}
+                  max={700}
                   unit="m"
+                  value={target}
+                  defaultValue={60}
                   change={T}
                 />
               ) : (
-                slider("speed", "Initial speed", 0.1, 80, 0.1, "m/s")
+                field("speed", "Initial speed", 0.1, 80, "m/s")
               )}
-              {slider("angle", "Launch angle", 5, 80, 1, "°")}
-              {slider("height", "Release height", 0.1, 3, 0.1, "m")}
-              {slider("wind", "Wind speed", -10, 10, 0.5, "m/s")}
+              {field("angle", "Launch angle", 5, 80, "°")}
+              {field("height", "Release height", 0.1, 3, "m")}
+              {field("wind", "Wind speed", -10, 10, "m/s")}
+              <small>
+                {c.cd
+                  ? "− Headwind · + Tailwind"
+                  : "Wind has no effect with drag disabled."}
+              </small>
               <details>
-                <summary>Cricket ball & air</summary>
-                {slider("mass", "Mass", 100, 200, 1, "g")}
-                {slider("diameter", "Diameter", 55, 85, 1, "mm")}
-                {slider("cd", "Drag coefficient", 0, 0.7, 0.01, "")}
+                <summary>Cricket ball &amp; air</summary>
+                {field("mass", "Mass", 100, 200, "g")}
+                {field("diameter", "Diameter", 55, 85, "mm")}
+                {field("cd", "Drag coefficient", 0, 0.7, "")}
                 <p>
-                  Set drag to zero for ideal flight. Positive wind follows the
-                  ball.
+                  Higher drag increases resistance. 0.45 is illustrative. Set
+                  zero for ideal flight.
+                </p>
+                <p>
+                  <a href={ball.source}>MCC men’s ball</a> ·{" "}
+                  {ball.mass_g.join("–")} g · circumference{" "}
+                  {ball.circumference_mm.join("–")} mm. Other values are
+                  experimental.
                 </p>
               </details>
               <label>
+                Method
+                <select
+                  aria-label="Method"
+                  value={method}
+                  onChange={(e) => Method(e.target.value)}
+                >
+                  {methods.map((m) => (
+                    <option key={m}>{m}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
                 Time step
                 <select
+                  aria-label="Time step"
                   value={c.dt}
                   onChange={(e) => C({ ...c, dt: +e.target.value })}
                 >
                   {[0.01, 0.025, 0.05, 0.1, 0.2].map((x) => (
-                    <option value={x} key={x}>
+                    <option key={x} value={x}>
                       {x} s
                     </option>
                   ))}
                 </select>
               </label>
+              <input
+                className="runname"
+                placeholder="Experiment name (optional)"
+                aria-label="Experiment name"
+                maxLength={48}
+                value={name}
+                onChange={(e) => {
+                  N(e.target.value);
+                  M("");
+                }}
+              />
               <button
+                disabled={!valid || pending}
                 className="primary"
-                disabled={speed === null}
                 onClick={save}
               >
                 <Bookmark size={16} />
@@ -385,113 +503,187 @@ function App() {
               </button>
             </aside>
             <div className="right">
-              <div className="view">
-                {speed === null ? (
-                  <p>
-                    No solution up to 80 m/s. Reduce distance or change the
-                    angle.
-                  </p>
-                ) : (
-                  <Ground
-                    points={r.points}
-                    progress={p}
-                    side={side}
-                    onPick={(x) => {
-                      I(true);
-                      T(Math.max(2, Math.min(120, Math.round(x * 10) / 10)));
-                    }}
-                  />
-                )}
-                <div className="overlay">
-                  <span>
-                    <Wind size={16} />{" "}
-                    {c.wind === 0
-                      ? "Calm"
-                      : Math.abs(c.wind) +
-                        " m/s " +
-                        (c.wind > 0 ? "tailwind" : "headwind")}
-                  </span>
-                  <div className="camera">
-                    {["3D view", "Side view"].map((x, i) => (
-                      <button
-                        key={x}
-                        aria-pressed={side === !!i}
-                        onClick={() => S(!!i)}
-                      >
-                        {x}
-                      </button>
+              <button className="mobile edit" onClick={() => Drawer(true)}>
+                <SlidersHorizontal size={16} />{" "}
+                {inverse ? "Find speed" : "Forward"} · Edit settings
+              </button>
+              {valid ? (
+                <>
+                  <div className="view">
+                    <Ground
+                      points={r.points}
+                      progress={p}
+                      side={side}
+                      fixed={fixed}
+                      scientific={science}
+                      others={others}
+                      picking={inverse}
+                      onPick={(x) => {
+                        if (inverse)
+                          T(
+                            Math.max(
+                              0.001,
+                              Math.min(700, Math.round(x * 100) / 100),
+                            ),
+                          );
+                      }}
+                    />
+                    <div className="overlay">
+                      <span>
+                        <Wind size={16} />
+                        {!c.cd
+                          ? "Drag off"
+                          : !c.wind
+                            ? "Calm"
+                            : Math.abs(c.wind) +
+                              " m/s " +
+                              (c.wind > 0 ? "→" : "←")}
+                      </span>
+                      <div className="camera">
+                        {["3D view", "Side view"].map((x, i) => (
+                          <button
+                            key={x}
+                            aria-pressed={side === !!i}
+                            onClick={() => S(!!i)}
+                          >
+                            {x}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {science && (
+                      <div className="tele">
+                        x {live("x").toFixed(2)} m · h{" "}
+                        {Math.max(0, live("y")).toFixed(2)} m ·{" "}
+                        {Math.hypot(live("vx"), live("vy")).toFixed(2)} m/s
+                      </div>
+                    )}
+                  </div>
+                  <div className="controls">
+                    <button
+                      title="Restart"
+                      onClick={() => {
+                        B(false);
+                        U(0);
+                      }}
+                    >
+                      <RotateCcw />
+                    </button>
+                    <button aria-label="Play or pause" onClick={() => B(!play)}>
+                      {play ? <Pause /> : <Play />}
+                    </button>
+                    <button
+                      title="Next step"
+                      disabled={p >= 1}
+                      onClick={() => {
+                        B(false);
+                        U(
+                          (r.points.find((x) => x.t > time + 1e-8)?.t ??
+                            r.time) / r.time,
+                        );
+                      }}
+                    >
+                      <StepForward />
+                    </button>
+                    <input
+                      aria-label="Playback"
+                      type="range"
+                      min="0"
+                      max="1"
+                      step=".001"
+                      value={p}
+                      style={{ "--fill": p * 100 + "%" } as React.CSSProperties}
+                      onChange={(e) => {
+                        B(false);
+                        U(+e.target.value);
+                      }}
+                    />
+                    <code>
+                      {time.toFixed(2)} / {r.time.toFixed(2)} s
+                    </code>
+                    <select
+                      aria-label="Playback speed"
+                      value={rate}
+                      onChange={(e) => Rate(+e.target.value)}
+                    >
+                      {[0.25, 0.5, 1, 2].map((v) => (
+                        <option key={v} value={v}>
+                          {v}×
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="tools">
+                    {[
+                      ["Fixed scale", fixed, F],
+                      ["Measurements", science, G],
+                      ["Compare methods", compare, A],
+                    ].map(([label, on, set]) => (
+                      <label key={String(label)}>
+                        <input
+                          type="checkbox"
+                          checked={!!on}
+                          onChange={(e) =>
+                            (set as (v: boolean) => void)(e.target.checked)
+                          }
+                        />
+                        {String(label)}
+                      </label>
                     ))}
                   </div>
-                </div>
-              </div>
-              <div className="controls">
-                <button
-                  disabled={speed === null}
-                  aria-label="Play or pause"
-                  onClick={() => B(!play)}
-                >
-                  {play ? <Pause /> : <Play />}
-                </button>
-                <input
-                  aria-label="Playback"
-                  style={{ "--fill": p * 100 + "%" } as React.CSSProperties}
-                  type="range"
-                  min="0"
-                  max="1"
-                  step=".001"
-                  value={p}
-                  onChange={(e) => {
-                    B(false);
-                    U(+e.target.value);
-                  }}
-                />
-                <code>
-                  {speed === null
-                    ? "—"
-                    : (p * r.time).toFixed(2) +
-                      " / " +
-                      r.time.toFixed(2) +
-                      " s"}
-                </code>
-                <select
-                  aria-label="Playback speed"
-                  value={rate}
-                  onChange={(e) => Rate(+e.target.value)}
-                >
-                  {[0.25, 0.5, 1, 2].map((v) => (
-                    <option key={v} value={v}>
-                      {v}×
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="stats">
-                {[
-                  ["Range", r.range, "m"],
-                  ["Peak height", r.peak, "m"],
-                  ["Flight time", r.time, "s"],
-                  [
-                    inverse ? "Required speed" : "Initial speed",
-                    config.speed,
-                    "m/s",
-                  ],
-                ].map(([k, v, u], i) => (
-                  <div key={k}>
-                    <span>
-                      {React.createElement(icons[i], { size: 17 })}
-                      {k}
-                    </span>
-                    <strong>
-                      {speed === null ? "—" : Number(v).toFixed(2)} <em>{u}</em>
-                    </strong>
+                  {compare && (
+                    <small>
+                      Same launch speed · Selected method in white ·{" "}
+                      {methods
+                        .filter((m) => m !== method)
+                        .map(
+                          (m) =>
+                            m +
+                            " " +
+                            (m === "Euler"
+                              ? "(peach)"
+                              : m === "RK4"
+                                ? "(cyan)"
+                                : "(gold)"),
+                        )
+                        .join(" · ")}
+                    </small>
+                  )}
+                  <div className="stats">
+                    {stats.map(([label, v, u], i) => (
+                      <div key={label}>
+                        <span>{label}</span>
+                        <strong>
+                          {inverse && i === 3 && Number(v) < 0.001
+                            ? "< 0.001"
+                            : Number(v).toFixed(2)}{" "}
+                          <em>{u}</em>
+                        </strong>
+                        {inverse && !i && (
+                          <small>{(config.speed * 3.6).toFixed(2)} km/h</small>
+                        )}
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-              <footer>
-                <MousePointer2 size={16} />
-                Select a point on the pitch to find the required speed.
-                <b>RK4 · {c.dt} s</b>
-              </footer>
+                  <footer>
+                    {inverse
+                      ? "Pick a distance on the marked axis. The angle stays fixed."
+                      : "Switch to Find speed to target the first bounce."}
+                    <b>
+                      {method} · {c.dt} s
+                    </b>
+                  </footer>
+                  {solver && (
+                    <p>
+                      Bisection · {solver.iterations} iterations · First contact
+                      at {r.range.toFixed(3)} m. Residual uses the full speed
+                      before rounding.
+                    </p>
+                  )}
+                </>
+              ) : (
+                fail
+              )}
             </div>
           </div>
         )}

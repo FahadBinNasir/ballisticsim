@@ -10,7 +10,7 @@ We built this simulator for our Numerical Analysis lab (GSL-321) at Bahria Unive
 
 1. In **Forward**, type a speed and angle or drag the sliders. Press play, then scrub through the flight to inspect the arc.
 2. Open **Cricket ball & air** to change the mass, diameter or drag coefficient. Positive wind blows in the direction of the shot.
-3. Choose **Find speed** and enter a landing distance, or click the grass. The solver keeps the angle fixed and searches between 0.1 and 80 m/s.
+3. Choose **Find speed** and enter a landing distance, or click the marked distance axis. The solver keeps the angle fixed and searches between 0.1 and 80 m/s.
 4. Save a run, change one setting and save again. **History** lets you restore runs and export the comparison as CSV.
 
 ## Run locally
@@ -37,12 +37,12 @@ Try changing the time step from 0.2 s to 0.01 s. **Analysis** compares Euler, Im
 
 ![Animated trajectory comparison with numerical errors and cricket data](assets/analysis.svg)
 
-The [flight model](src/physics.ts) uses gravity of 9.80665 m/s², air density of 1.225 kg/m³ and quadratic drag relative to a constant horizontal wind. It linearly interpolates the first ground crossing. The default drag coefficient of 0.45 is an example value. Spin, swing and motion after the bounce are outside the model. The 3D view enlarges the ball for visibility.
+The [flight model](src/physics.ts) uses gravity of 9.80665 m/s², air density of 1.225 kg/m³ and quadratic drag relative to a constant horizontal wind. It refines the first ground crossing by bisecting the final time step with the selected integrator. The default drag coefficient of 0.45 is an example value. Spin, swing and motion after the bounce are outside the model. The 3D view enlarges the ball for visibility.
 
 ### Data sources
 
-- [HawkeyeStats](https://github.com/alittlefitness/HawkeyeStats) provides the women’s IPL bowling summary. We kept 1,992 records with positive speed and finite pitch coordinates. The app includes the summary only.
-- [Cricket-Synth](https://huggingface.co/datasets/Ranvin36/cricket-synth) provides the interpolation example. We use heights from frames 7–9 of `extra_200_000000` to estimate the height at frame 10, then compare it with the synthetic value.
+- [HawkeyeStats](https://github.com/alittlefitness/HawkeyeStats) provides the women’s IPL bowling summary. We kept 1,992 records with positive speed and finite pitch coordinates. Choose a bowling style to inspect its aggregate measurements. The raw match files are not published here.
+- [Cricket-Synth](https://huggingface.co/datasets/Ranvin36/cricket-synth) provides the interpolation example. We use heights from three nearby pre-bounce frames from one of eight selectable clips to estimate a hidden height, then compare it with the synthetic value.
 
 ## README animations
 

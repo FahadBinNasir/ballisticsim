@@ -52,7 +52,7 @@ def main():
         rx = vx-wind
         factor = k*sqrt(rx*rx + vy*vy)
         return (-factor*rx, -G-factor*vy)
-    t, x = trajectory(31, 35, 1.5, 0.05, drag)
+    t, x = trajectory(31, 35, 1.5, 0.001, drag)
     print(f"drag RK4 reference: time={t:.8f}s range={x:.8f}m")
 
 

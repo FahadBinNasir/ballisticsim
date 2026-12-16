@@ -1,220 +1,285 @@
 import React, { useMemo, useState } from "react";
-import { Config, simulate } from "./physics";
+import {
+  type Config,
+  simulate,
+  type DetailedSolve,
+  firstStages,
+} from "./physics";
+import Datasets from "./Datasets";
 import "./analysis.css";
 
-type Props = { config: Config };
 type Method = "Euler" | "Improved Euler" | "RK4";
-
+type Props = {
+  config: Config;
+  method: string;
+  target: number | null;
+  solver: DetailedSolve | null;
+};
 const methods: Method[] = ["Euler", "Improved Euler", "RK4"];
-const fmt = (n: number, d = 2) => (Number.isFinite(n) ? n.toFixed(d) : "—");
+const f = (n: number | undefined, d = 2) =>
+  Number.isFinite(n) ? Number(n).toFixed(d) : "—";
 
-export default function Analysis({ config }: Props) {
+export default function Analysis({ config, method, target, solver }: Props) {
+  const active = (
+    methods.includes(method as Method) ? method : "RK4"
+  ) as Method;
   const runs = useMemo(
     () =>
       Object.fromEntries(
-        methods.map((method) => [method, simulate(config, method)]),
+        methods.map((m) => [m, simulate(config, m)]),
       ) as Record<Method, ReturnType<typeof simulate>>,
     [config],
   );
-  const reference = useMemo(() => simulate({ ...config, dt: 0.001 }), [config]);
-  const rows = methods.map((method) => {
-    const run = runs[method];
-    return {
-      method,
-      run,
-      rangeErr: Math.abs(run.range - reference.range),
-      peakErr: Math.abs(run.peak - reference.peak),
-      timeErr: Math.abs(run.time - reference.time),
-    };
-  });
-  const points = reference.points ?? [];
-  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
-  const maxX = Math.max(
-    ...rows.map((row) => row.run.range),
-    reference.range,
-    ...points.map((p) => p.x),
-    1,
-  );
-  const maxY = Math.max(
-    ...rows.map((row) => row.run.peak),
-    reference.peak,
-    ...points.map((p) => p.y),
-    1,
-  );
-  const plot = (run: ReturnType<typeof simulate>) =>
-    (run.points ?? [])
+  const selected = runs[active];
+  const ref = useMemo(() => simulate({ ...config, dt: 0.001 }), [config]);
+  const [hidden, hide] = useState<Method[]>([]);
+  const [hover, setHover] = useState<number | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const maxX = Math.max(...methods.map((m) => runs[m].range), 1),
+    maxY = Math.max(...methods.map((m) => runs[m].peak), 1),
+    pts = selected.points;
+  const path = (r: ReturnType<typeof simulate>) =>
+    r.points
       .map(
         (p, i) =>
-          `${i ? "L" : "M"} ${12 + (p.x / maxX) * 376} ${190 - (p.y / maxY) * 156}`,
+          `${i ? "L" : "M"} ${16 + (p.x / maxX) * 372} ${188 - (p.y / maxY) * 150}`,
       )
       .join(" ");
-  // Three synthetic pre-bounce frames; the fourth is deliberately held out.
-  const lagrange = {
-    known: [
-      { t: 0.05, y: 1.859389 },
-      { t: 0.066667, y: 1.723471 },
-      { t: 0.083333, y: 1.586537 },
-    ],
-    heldOut: { t: 0.1, actual: 1.448584, estimate: 1.45 },
-  };
-  const estimate = lagrange.known.reduce(
-    (sum, p, i) =>
-      sum +
-      p.y *
-        lagrange.known.reduce(
-          (prod, q, j) =>
-            i === j ? prod : (prod * (lagrange.heldOut.t - q.t)) / (p.t - q.t),
-          1,
-        ),
-    0,
-  );
-  lagrange.heldOut.estimate = estimate;
-
+  const errorRows = methods.map((m) => ({
+    m,
+    range: Math.abs(runs[m].range - ref.range),
+    peak: Math.abs(runs[m].peak - ref.peak),
+  }));
+  const convergence = [0.2, 0.1, 0.05, 0.025, 0.01]
+    .filter((x) => x > 0)
+    .map((dt) => {
+      const r = simulate({ ...config, dt }, active);
+      return { dt, err: Math.abs(r.range - ref.range) };
+    });
+  const sensitivity = [
+    Math.max(0.01, config.speed * 0.95),
+    config.speed,
+    config.speed * 1.05,
+  ].map((speed) => ({
+    speed,
+    range: simulate({ ...config, speed }, "RK4").range,
+  }));
+  const best = useMemo(() => {
+    const score = (angle: number) => ({
+      angle,
+      range: simulate({ ...config, angle, dt: 0.01 }).range,
+    });
+    let l = 5,
+      h = 80;
+    for (let i = 0; i < 26; i++) {
+      const offset = (h - l) * 0.38196601125;
+      if (score(l + offset).range > score(h - offset).range) h -= offset;
+      else l += offset;
+    }
+    return [score(5), score(80), score((l + h) / 2)].reduce((a, b) =>
+      a.range > b.range ? a : b,
+    );
+  }, [config]);
+  const at = hover === null ? null : pts[hover];
+  const vel = at as typeof at & { vx?: number; vy?: number };
   return (
     <section className="analysis-panel" aria-labelledby="analysis-title">
       <div className="analysis-head">
         <div>
           <h2 id="analysis-title">Flight analysis</h2>
           <p className="lede">
-            Compare each method with RK4 at a time step of 0.001 seconds.
+            Selected solver: <strong>{active}</strong> · dt {f(config.dt, 4)} s
           </p>
         </div>
         <span className="status-pill">
-          <i /> RK4 reference
+          {target == null ? "Free trajectory" : `Target ${f(target)} m`}
         </span>
       </div>
       <div className="analysis-grid">
-        <div className="card trajectory-card">
+        <article className="card trajectory-card">
           <div className="card-title">
-            <span>Trajectory overlay</span>
-            <small>x–y projection · metres</small>
+            <span>Method overlay</span>
+            <small>hover to inspect nearest sample</small>
           </div>
           <div className="chart-wrap">
-            <svg
-              viewBox="0 0 400 210"
-              role="img"
-              aria-label="Numerical method trajectory comparison"
-            >
-              <path className="axis" d="M12 190H388M12 190V22" />
-              <path className="gridline" d="M12 148H388M12 106H388M12 64H388" />
-              {methods.map((method) => (
-                <path
-                  key={method}
-                  className={`trajectory ${method.toLowerCase().replace(" ", "-")}`}
-                  d={plot(runs[method])}
-                />
-              ))}
-              {hoverIndex !== null && points[hoverIndex] && (
+            <svg viewBox="0 0 400 210" aria-label="trajectory comparison">
+              <path className="axis" d="M16 188H388M16 188V22" />
+              <path className="gridline" d="M16 150H388M16 112H388M16 74H388" />
+              {methods
+                .filter((m) => !hidden.includes(m))
+                .map((m) => (
+                  <path
+                    key={m}
+                    className={`trajectory ${m.toLowerCase().replace(" ", "-")}`}
+                    d={path(runs[m])}
+                  />
+                ))}
+              {at && (
                 <line
                   className="hover-line"
-                  x1={12 + (points[hoverIndex].x / maxX) * 376}
-                  x2={12 + (points[hoverIndex].x / maxX) * 376}
+                  x1={16 + (at.x / maxX) * 372}
+                  x2={16 + (at.x / maxX) * 372}
                   y1="22"
-                  y2="190"
+                  y2="188"
                 />
               )}
               <rect
                 className="hit-area"
-                x="12"
+                x="16"
                 y="22"
-                width="376"
-                height="168"
+                width="372"
+                height="166"
                 onMouseMove={(e) => {
-                  const box = e.currentTarget.getBoundingClientRect();
-                  const ratio = (e.clientX - box.left) / box.width;
-                  setHoverIndex(
+                  const b = e.currentTarget.getBoundingClientRect();
+                  setHover(
                     Math.max(
                       0,
                       Math.min(
-                        points.length - 1,
-                        points.findIndex((point) => point.x >= ratio * maxX) < 0
-                          ? points.length - 1
-                          : points.findIndex(
-                              (point) => point.x >= ratio * maxX,
-                            ),
+                        pts.length - 1,
+                        pts.reduce(
+                          (j, p, i) =>
+                            Math.abs(
+                              p.x - ((e.clientX - b.left) / b.width) * maxX,
+                            ) <
+                            Math.abs(
+                              pts[j].x -
+                                ((e.clientX - b.left) / b.width) * maxX,
+                            )
+                              ? i
+                              : j,
+                          0,
+                        ),
                       ),
                     ),
                   );
                 }}
-                onMouseLeave={() => setHoverIndex(null)}
+                onMouseLeave={() => setHover(null)}
               />
-              <text x="12" y="207">
+              <text x="16" y="205">
                 0
               </text>
-              <text x="365" y="207">
-                {fmt(maxX, 1)} m
+              <text x="350" y="205">
+                {f(maxX, 1)} m
               </text>
-              <text x="3" y="28">
-                {fmt(maxY, 1)}
+              <text x="2" y="27">
+                {f(maxY, 1)}
               </text>
             </svg>
-            {hoverIndex !== null && points[hoverIndex] && (
+            {at && (
               <div className="chart-tip">
-                t {fmt(points[hoverIndex].t, 3)} s · x{" "}
-                {fmt(points[hoverIndex].x, 2)} m · y{" "}
-                {fmt(points[hoverIndex].y, 2)} m
+                t {f(at.t, 3)} s · x {f(at.x)} m · y {f(at.y)} m · vx{" "}
+                {f(vel.vx)} · vy {f(vel.vy)}
               </div>
             )}
           </div>
           <div className="legend">
-            {methods.map((method) => (
-              <span key={method}>
-                <i className={method.toLowerCase().replace(" ", "-")} />
-                {method}
-              </span>
+            {methods.map((m) => (
+              <button
+                key={m}
+                aria-pressed={!hidden.includes(m)}
+                onClick={() =>
+                  hide(
+                    hidden.includes(m)
+                      ? hidden.filter((x) => x !== m)
+                      : [...hidden, m],
+                  )
+                }
+              >
+                <i className={m.toLowerCase().replace(" ", "-")} />
+                {m}
+              </button>
             ))}
           </div>
           <div className="metrics">
             <div>
-              <b>{fmt(reference.range)} m</b>
-              <span>range</span>
+              <b>{f(selected.range)} m</b>
+              <span>selected range</span>
             </div>
             <div>
-              <b>{fmt(reference.peak)} m</b>
-              <span>peak</span>
+              <b>{f(selected.peak)} m</b>
+              <span>peak height</span>
             </div>
             <div>
-              <b>{fmt(reference.time)} s</b>
+              <b>{f(selected.time)} s</b>
               <span>flight time</span>
             </div>
           </div>
-        </div>
-        <div className="card comparison-card">
+        </article>
+        <article className="card">
           <div className="card-title">
-            <span>Method comparison</span>
-            <small>absolute error vs 0.001 s RK4</small>
+            <span>Method error</span>
+            <small>vs RK4 · 0.001 s</small>
           </div>
           <table>
             <thead>
               <tr>
                 <th>Method</th>
-                <th>Range</th>
-                <th>Peak</th>
-                <th>Time</th>
+                <th>Δ range</th>
+                <th>Δ peak</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
-                <tr
-                  key={r.method}
-                  className={r.method === "RK4" ? "selected" : ""}
-                >
-                  <td>{r.method}</td>
-                  <td>{`${fmt(r.rangeErr, 3)} m`}</td>
-                  <td>{`${fmt(r.peakErr, 3)} m`}</td>
-                  <td>{`${fmt(r.timeErr, 4)} s`}</td>
+              {errorRows.map((r) => (
+                <tr className={r.m === active ? "selected" : ""} key={r.m}>
+                  <td>{r.m}</td>
+                  <td>{r.range.toExponential(2)} m</td>
+                  <td>{f(r.peak, 4)} m</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="table-note">
-            Compared runs use dt = {fmt(config.dt, 4)} s.
-          </p>
-        </div>
-        <div className="card iteration-card">
+        </article>
+        <article className="card">
           <div className="card-title">
-            <span>Iteration trace</span>
-            <small>RK4 checkpoints</small>
+            <span>Bisection solve</span>
+            <small>speed for target range</small>
+          </div>
+          {solver ? (
+            <div className="solve">
+              <b>{solver.iterations} iterations</b>
+              <span>
+                initial bracket {f(solver.lo)}–{f(solver.hi)} m/s
+              </span>
+              <span>
+                residual {solver.residual.toExponential(2)} m · stop at |error|
+                &lt; 10⁻⁷ m or interval &lt; 10⁻¹⁰ m/s
+              </span>
+              <details>
+                <summary>View bisection iterations</summary>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Step</th>
+                      <th>Lower</th>
+                      <th>Upper</th>
+                      <th>Speed (m/s)</th>
+                      <th>Residual (m)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {solver.trace.map((v, i) => (
+                      <tr key={i}>
+                        <td>{i + 1}</td>
+                        <td>{f(v.lo, 6)}</td>
+                        <td>{f(v.hi, 6)}</td>
+                        <td>{f(v.mid, 6)}</td>
+                        <td>{v.error.toExponential(3)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </details>
+            </div>
+          ) : (
+            <p className="muted">Set a target to run the bracketed solve.</p>
+          )}
+        </article>
+        <article className="card">
+          <div className="card-title">
+            <span>{active} iterations</span>
+            <button onClick={() => setExpanded(!expanded)}>
+              {expanded ? "Collapse" : "Show full table"}
+            </button>
           </div>
           <table>
             <thead>
@@ -222,82 +287,134 @@ export default function Analysis({ config }: Props) {
                 <th>t / s</th>
                 <th>x / m</th>
                 <th>y / m</th>
+                <th>vx / m/s</th>
+                <th>vy / m/s</th>
               </tr>
             </thead>
             <tbody>
-              {points
-                .filter(
-                  (_, i) =>
-                    i % Math.max(1, Math.floor(points.length / 5)) === 0,
-                )
-                .slice(0, 5)
-                .map((p) => (
+              {(expanded ? pts : pts.slice(0, 5)).map((p) => {
+                const q = p as typeof p & { vx?: number; vy?: number };
+                return (
                   <tr key={p.t}>
-                    <td>{fmt(p.t, 3)}</td>
-                    <td>{fmt(p.x, 3)}</td>
-                    <td>{fmt(p.y, 3)}</td>
+                    <td>{f(p.t, 3)}</td>
+                    <td>{f(p.x, 3)}</td>
+                    <td>{f(p.y, 3)}</td>
+                    <td>{f(q.vx, 3)}</td>
+                    <td>{f(q.vy, 3)}</td>
                   </tr>
-                ))}
+                );
+              })}
             </tbody>
           </table>
-        </div>
-        <div className="card evidence-card">
-          <div className="card-title">
-            <span>Observed deliveries</span>
-            <small>Women’s IPL</small>
-          </div>
-          <div className="big-stat">
-            23.41 <em>m/s</em>
-          </div>
-          <p>
-            Mean release speed across <strong>1,992</strong> observations; mean
-            pitch depth <strong>5.06 m</strong>.
-          </p>
-          <div className="bars">
-            <span style={{ width: "100%" }}>
-              Medium seam <b>555</b>
-            </span>
-            <span style={{ width: "97%" }}>
-              Off spin <b>541</b>
-            </span>
-            <span style={{ width: "85%" }}>
-              Orthodox <b>474</b>
-            </span>
-          </div>
-          <a href="https://github.com/alittlefitness/HawkeyeStats">
-            Source: HawkeyeStats (women’s IPL) ↗
-          </a>
-        </div>
-        <div className="card interpolation">
-          <div className="card-title">
-            <span>Lagrange interpolation check</span>
-            <small>pre-bounce z estimate · held-out frame</small>
-          </div>
-          <div className="interp-content">
-            <div className="formula">
-              p(t) = Σ yᵢ · ∏<sub>j≠i</sub> (t − tⱼ)/(tᵢ − tⱼ)
-            </div>
-            <div className="interp-result">
-              <span>frame 10 · t = 0.100 s</span>
-              <b>{fmt(estimate, 3)} m</b>
-              <small>
-                actual {fmt(lagrange.heldOut.actual, 3)} m · error{" "}
-                {fmt(Math.abs(estimate - lagrange.heldOut.actual) * 1000, 4)} mm
-              </small>
-            </div>
-          </div>
-          <p className="source-note">
-            Fit on frames 7–9; frame 10 is held out. Values transcribed from{" "}
-            <a href="https://huggingface.co/datasets/Ranvin36/cricket-synth">
-              Cricket-Synth (synthetic) ↗
-            </a>
-            .
-          </p>
-        </div>
+        </article>
       </div>
+      <div className="lower-grid">
+        <article className="card">
+          <div className="card-title">
+            <span>Step convergence</span>
+            <small>range error</small>
+          </div>
+          {convergence.map((c) => (
+            <div className="bar-row" key={c.dt}>
+              <span>dt {f(c.dt, 4)}</span>
+              <i
+                style={{
+                  width: `${Math.min(100, (c.err / Math.max(...convergence.map((x) => x.err), 1e-9)) * 100)}%`,
+                }}
+              />
+              <b>{c.err.toExponential(2)} m</b>
+            </div>
+          ))}
+        </article>
+        <article className="card">
+          <div className="card-title">
+            <span>Error graph</span>
+            <small>method · absolute range error</small>
+          </div>
+          <div className="error-graph">
+            {errorRows.map((r) => (
+              <div key={r.m}>
+                <i
+                  style={{
+                    height: `${Math.max(0, (r.range / Math.max(...errorRows.map((x) => x.range), 1e-9)) * 100)}%`,
+                  }}
+                />
+                <span>{r.m.replace("Improved ", "Imp. ")}</span>
+              </div>
+            ))}
+          </div>
+        </article>
+        <article className="card">
+          <div className="card-title">
+            <span>Sensitivity</span>
+            <small>RK4 · speed variation</small>
+          </div>
+          {sensitivity.map((s) => (
+            <div className="mini-row" key={s.speed}>
+              <span>{f(s.speed)} m/s</span>
+              <b>{f(s.range)} m</b>
+            </div>
+          ))}
+        </article>
+        <article className="card">
+          <div className="card-title">
+            <span>Golden-section check</span>
+            <small>cricket · fixed speed {f(config.speed)} m/s</small>
+          </div>
+          <p className="result">
+            <b>{f(best.angle)}°</b> estimated maximum · {f(best.range)} m
+          </p>
+          <div className="mini-row">
+            <span>search bracket</span>
+            <b>5°–80° · RK4 at 0.01 s</b>
+          </div>
+        </article>
+      </div>
+      <div className="formula card">
+        <strong>Working formula</strong>
+        <code>v̇ = −(ρ Cᴅ A / 2m) |v − w| (v − w),　ẏ = vᵧ,　ẋ = vₓ</code>
+        <p>
+          {active === "Euler"
+            ? "Euler · s₁ = s₀ + h f(s₀)"
+            : active === "Improved Euler"
+              ? "Heun · predict q = s₀ + h f(s₀), then s₁ = s₀ + h [f(s₀) + f(q)] / 2"
+              : "RK4 · k₁ = f(s₀), k₂ = f(s₀ + hk₁/2), k₃ = f(s₀ + hk₂/2), k₄ = f(s₀ + hk₃). Combine s₁ = s₀ + h(k₁ + 2k₂ + 2k₃ + k₄)/6."}
+        </p>
+        <p>
+          First interval · vₓ = {f(config.speed)} cos({f(config.angle)}°) ={" "}
+          {f(pts[0].vx, 4)} m/s. At {f(pts[1].t, 5)} s the horizontal
+          displacement is {f(pts[1].x, 5)} m. The final interval is shortened at
+          ground contact.
+        </p>
+        <details>
+          <summary>First step · derivative values</summary>
+          <table>
+            <thead>
+              <tr>
+                <th>Stage</th>
+                <th>vx (m/s)</th>
+                <th>vy (m/s)</th>
+                <th>ax (m/s²)</th>
+                <th>ay (m/s²)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {firstStages(config, active, pts[1].t).map((v, i) => (
+                <tr key={i}>
+                  <td>k{i + 1}</td>
+                  {v.map((n, j) => (
+                    <td key={j}>{f(n, 5)}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      </div>
+      <Datasets />
       <p className="report">
-        The match data gives context for bowling speeds. The interpolation
-        example uses a separate synthetic delivery.
+        All errors above compare against a 0.001 s RK4 reference. They measure
+        numerical differences, not physical accuracy.
       </p>
     </section>
   );

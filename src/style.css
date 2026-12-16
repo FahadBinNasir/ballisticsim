@@ -491,3 +491,230 @@ p {
     animation: none !important;
   }
 }
+.mobile {
+  display: none;
+}
+.field .undo {
+  padding: 6px !important;
+  margin-left: auto;
+  background: none;
+}
+.field [role="alert"] {
+  display: block;
+  color: #9d182d;
+  margin: 6px 0;
+}
+.field [role="alert"] button {
+  padding: 3px 6px;
+}
+aside small {
+  color: var(--muted);
+  display: block;
+  margin: 0 0 12px;
+}
+aside .field {
+  margin: 6px 0;
+}
+.field:has(input:disabled) {
+  opacity: 0.55;
+}
+.entry input {
+  width: 78px;
+}
+.runname {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  width: 100%;
+  margin-bottom: 10px;
+  cursor: text;
+}
+.tele {
+  position: absolute;
+  bottom: 14px;
+  left: 15px;
+  color: white;
+  background: #0e322de8;
+  padding: 8px 13px;
+  border-radius: 7px;
+  pointer-events: none;
+  font:
+    13px Consolas,
+    monospace;
+}
+.tools {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin: 16px 0 8px;
+}
+.tools label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
+  font-size: 14px;
+  cursor: pointer;
+}
+.controls button[title] {
+  background: #edf2ed;
+  color: var(--green);
+  padding: 9px;
+}
+.fail {
+  background: white;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.stats small {
+  display: block;
+  color: var(--muted);
+}
+.diff {
+  background: #fff5de;
+}
+.history details {
+  border: 0;
+}
+.analysis-panel .analysis-head {
+  align-items: center;
+}
+.analysis-panel .card {
+  min-width: 0;
+  overflow: auto;
+  max-height: 560px;
+}
+.analysis-panel .analysis-grid {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+.analysis-panel .trajectory-card {
+  grid-row: auto;
+}
+.legend {
+  flex-wrap: wrap;
+}
+.legend button {
+  font-size: 12px;
+  padding: 6px;
+}
+.legend button[aria-pressed="false"] {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+.analysis-panel .formula code {
+  white-space: normal;
+}
+.analysis-panel .bar-row span,
+.bar-row b {
+  white-space: nowrap;
+}
+.analysis-panel .report {
+  color: #465951;
+}
+.examples {
+  margin-top: 28px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.pair > div {
+  background: white;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.pair h3 {
+  margin-top: 0;
+}
+.pair select {
+  margin-bottom: 13px;
+}
+.examples a,
+aside a {
+  color: #155847;
+}
+@media (max-width: 900px) {
+  .stats strong {
+    font-size: 21px;
+  }
+  .controls {
+    flex-wrap: wrap;
+  }
+  .controls input[type="range"] {
+    flex: 1;
+    min-width: 50px;
+  }
+  .analysis-panel .analysis-grid,
+  .pair,
+  .analysis-panel .lower-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .mobile {
+    display: flex;
+  }
+  .edit {
+    width: 100%;
+    margin-bottom: 10px;
+    color: white;
+    background: var(--green);
+  }
+  aside {
+    display: none;
+  }
+  aside.open {
+    display: block;
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 5;
+    max-height: 65dvh;
+    overflow: auto;
+    box-shadow: 0 -5px 35px #09231d44;
+    padding-top: 0;
+  }
+  aside > .row {
+    position: sticky;
+    top: 0;
+    background: white;
+    padding: 12px 0;
+    z-index: 2;
+  }
+  .controls input[type="range"] {
+    order: 5;
+    flex-basis: 100%;
+  }
+  .controls {
+    justify-content: space-between;
+  }
+  .tools {
+    gap: 6px;
+  }
+  .tools label {
+    font-size: 12px;
+  }
+  .tele {
+    font-size: 11px;
+  }
+  .analysis-panel {
+    padding: 12px;
+  }
+  .analysis-panel .metrics {
+    flex-wrap: wrap;
+  }
+  .analysis-head {
+    flex-wrap: wrap;
+  }
+  .stats > div {
+    padding: 0 11px;
+  }
+  .stats em {
+    font-size: 13px;
+  }
+  .analysis-panel .card-title {
+    flex-wrap: wrap;
+  }
+}
