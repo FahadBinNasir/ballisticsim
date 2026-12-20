@@ -1,3 +1,4 @@
+import { buildGround } from "./field";
 import React, { useEffect, useRef } from "react";
 import * as THREE from "three";
 
@@ -7,6 +8,7 @@ type Props = {
   points: GroundPoint[];
   progress: number;
   side: boolean;
+  close?: boolean;
   onPick: (distance: number) => void;
   fixed?: boolean;
   scientific?: boolean;
@@ -40,11 +42,14 @@ export default function Ground({
   progress,
   side,
   onPick,
+  close = false,
   fixed = false,
   scientific = false,
   others = [],
   picking = false,
 }: Props) {
+  const closeRef = useRef(close);
+  closeRef.current = close;
   const host = useRef<HTMLDivElement>(null),
     pick = useRef(onPick),
     api = useRef<null | { update: () => void }>(null),
@@ -69,7 +74,7 @@ export default function Ground({
   };
   useEffect(() => {
     api.current?.update();
-  }, [points, progress, side, fixed, scientific, others, picking]);
+  }, [points, progress, side, fixed, scientific, others, picking, close]);
   useEffect(() => {
     const el = host.current;
     if (!el) return;
@@ -89,180 +94,25 @@ export default function Ground({
     const sun = new THREE.DirectionalLight(0xfff0d0, 3);
     sun.position.set(-50, 85, 40);
     scene.add(sun);
-    const mat = (color: string, roughness = 1) =>
-      new THREE.MeshStandardMaterial({ color, roughness });
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(1800, 1800),
-      mat("#285b3d"),
+    buildGround(scene);
+    const overlay = document.createElementNS(
+      "http://www.w3.org/2000/svg",
+      "svg",
     );
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.15;
-    scene.add(ground);
-    const oval = new THREE.Mesh(
-      new THREE.CircleGeometry(53, 128),
-      mat("#347d49"),
-    );
-    oval.rotation.x = -Math.PI / 2;
-    oval.position.y = -0.08;
-    oval.scale.set(1.64, 1.12, 1);
-    scene.add(oval);
-    // Straight, broad rectangular mowing bands clipped visually by the oval boundary.
-    for (let i = -8; i < 8; i++) {
-      const stripe = new THREE.Mesh(
-        new THREE.PlaneGeometry(12, 118),
-        new THREE.MeshStandardMaterial({
-          color: i % 2 ? "#3c894e" : "#317744",
-          side: THREE.DoubleSide,
-          roughness: 1,
-        }),
-      );
-      stripe.rotation.x = -Math.PI / 2;
-      stripe.position.set(i * 12, -0.045, 0);
-      scene.add(stripe);
-    }
-    const boundary = new THREE.Mesh(
-      new THREE.TorusGeometry(48.4, 0.2, 8, 192),
-      mat("#fff6df", 0.6),
-    );
-    boundary.rotation.x = Math.PI / 2;
-    boundary.scale.set(1.64, 1.12, 1);
-    boundary.position.y = 0.08;
-    scene.add(boundary);
-    // Stadium bowl stays behind the field and does not cross the foreground camera sightline.
-    const stand = new THREE.Group();
-    stand.scale.z = -1;
-    stand.position.z = -14;
-    scene.add(stand);
-    const shell = new THREE.Mesh(
-      new THREE.TorusGeometry(63, 2.4, 8, 192, Math.PI * 1.32),
-      mat("#d8dedb", 0.82),
-    );
-    shell.rotation.x = Math.PI / 2;
-    shell.rotation.z = -Math.PI * 0.16;
-    shell.position.set(0, 6, -7);
-    shell.scale.set(1.58, 1.06, 1);
-    stand.add(shell);
-    const roof = new THREE.Mesh(
-      new THREE.TorusGeometry(67, 1.1, 8, 192, Math.PI * 1.32),
-      new THREE.MeshStandardMaterial({
-        color: "#dce5e2",
-        metalness: 0.3,
-        roughness: 0.55,
-        side: THREE.DoubleSide,
-      }),
-    );
-    roof.rotation.x = Math.PI / 2;
-    roof.rotation.z = -Math.PI * 0.16;
-    roof.position.set(0, 25, -7);
-    roof.scale.set(1.58, 1.06, 1);
-    stand.add(roof);
-    const seatGeo = new THREE.BoxGeometry(2.5, 0.48, 0.7),
-      seatColors = ["#174e49", "#e9eee9", "#c3a35e", "#2c7062"].map((c) =>
-        mat(c, 0.75),
-      );
-    for (let tier = 0; tier < 4; tier++) {
-      const im = new THREE.InstancedMesh(seatGeo, seatColors[tier], 2080),
-        o = new THREE.Object3D();
-      let n = 0;
-      for (let row = 0; row < 13; row++)
-        for (let col = 0; col < 160; col++) {
-          const a = -Math.PI * 0.16 + (col / 159) * Math.PI * 1.32,
-            r = 57 + tier * 4 + row * 0.31;
-          o.position.set(
-            Math.cos(a) * r * 1.58,
-            3 + tier * 4 + row * 0.31,
-            Math.sin(a) * r * 1.06 - 7,
-          );
-          o.rotation.set(0, -a + Math.PI / 2, 0);
-          o.updateMatrix();
-          im.setMatrixAt(n++, o.matrix);
-        }
-      im.instanceMatrix.needsUpdate = true;
-      stand.add(im);
-    }
-    for (const a of [-0.45, 0.05, 0.55, 1.05, 1.55, 2.05, 2.55]) {
-      const support = new THREE.Mesh(
-        new THREE.BoxGeometry(0.65, 17, 0.65),
-        mat("#b8c6c3", 0.65),
-      );
-      support.position.set(
-        Math.cos(a) * 62 * 1.58,
-        14,
-        Math.sin(a) * 62 * 1.06 - 7,
-      );
-      stand.add(support);
-    }
-    const rail = new THREE.Mesh(
-      new THREE.TorusGeometry(55, 0.16, 6, 192, Math.PI * 1.32),
-      mat("#f5f4e9", 0.45),
-    );
-    rail.rotation.x = Math.PI / 2;
-    rail.rotation.z = -Math.PI * 0.16;
-    rail.position.set(0, 12, -7);
-    rail.scale.set(1.58, 1.06, 1);
-    stand.add(rail);
-    for (const [x, z] of [
-      [-72, -19],
-      [77, -23],
-    ]) {
-      const screen = new THREE.Mesh(
-        new THREE.BoxGeometry(10, 8, 0.7),
-        mat("#f4f1e6", 0.9),
-      );
-      screen.position.set(x, 4, z);
-      scene.add(screen);
-    }
-    const pitch = new THREE.Mesh(
-      new THREE.BoxGeometry(23, 0.14, 3.8),
-      mat("#c3aa7f"),
-    );
-    pitch.position.set(-9, 0.01, 0);
-    scene.add(pitch);
-    const paint = mat("#fff8e7");
-    for (const x of [-19, 1]) {
-      const crease = new THREE.Mesh(
-        new THREE.BoxGeometry(0.15, 0.04, 4.5),
-        paint,
-      );
-      crease.position.set(x, 0.105, 0);
-      scene.add(crease);
-      for (const z of [-0.24, 0, 0.24]) {
-        const stump = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.055, 0.065, 1.08, 10),
-          mat("#f5e7cb", 0.45),
-        );
-        stump.position.set(x, 0.63, z);
-        scene.add(stump);
-      }
-    }
-    for (const [x, z] of [
-      [-82, -58],
-      [82, -58],
-      [-82, 58],
-      [82, 58],
-    ]) {
-      const pole = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.28, 0.52, 32, 10),
-        mat("#c8d5d2", 0.4),
-      );
-      pole.position.set(x, 16, z);
-      scene.add(pole);
-      const frame = new THREE.Mesh(
-        new THREE.BoxGeometry(9, 2.3, 1.3),
-        mat("#e8efeb", 0.35),
-      );
-      frame.position.set(x, 32, z);
-      scene.add(frame);
-    }
+    overlay.style.cssText =
+      "position:absolute;inset:0;width:100%;height:100%;pointer-events:none";
+    overlay.setAttribute("aria-hidden", "true");
+    el.appendChild(overlay);
+    let previous = "";
     const ball = new THREE.Group();
     scene.add(ball);
     ball.add(
       new THREE.Mesh(
-        new THREE.SphereGeometry(0.83, 32, 24),
+        new THREE.SphereGeometry(0.76, 32, 24),
         new THREE.MeshStandardMaterial({ color: "#a90e27", roughness: 0.34 }),
       ),
     );
-    const seamMat = mat("#f4d9bd", 0.8);
+    const seamMat = new THREE.MeshStandardMaterial({ color: "#f4d9bd" });
     for (const sign of [-1, 1]) {
       const ec = new THREE.EllipseCurve(
           0,
@@ -291,7 +141,7 @@ export default function Ground({
       );
     }
     const shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(1.2, 32),
+      new THREE.CircleGeometry(0.52, 32),
       new THREE.MeshBasicMaterial({
         color: "#163b28",
         transparent: true,
@@ -314,7 +164,7 @@ export default function Ground({
       const g = new THREE.Group(),
         m = new THREE.MeshBasicMaterial({ color });
       for (let i = 0; i < 64; i++) {
-        const d = new THREE.Mesh(new THREE.SphereGeometry(0.19, 8, 6), m);
+        const d = new THREE.Mesh(new THREE.SphereGeometry(0.225, 8, 6), m);
         g.add(d);
       }
       scene.add(g);
@@ -322,43 +172,6 @@ export default function Ground({
       return g;
     };
     const mainPath = makePath("#ffffff");
-    const guideGroup = new THREE.Group();
-    scene.add(guideGroup);
-    const annotationGroup = new THREE.Group();
-    scene.add(annotationGroup);
-    const addText = (text: string, color: string) => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 680;
-      canvas.height = 128;
-      const ctx = canvas.getContext("2d")!;
-      ctx.font = "bold 48px system-ui";
-      ctx.fillStyle = color;
-      ctx.strokeStyle = "rgba(14,42,31,.8)";
-      ctx.lineWidth = 7;
-      ctx.strokeText(text, 12, 82);
-      ctx.fillText(text, 12, 82);
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      const m = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: tex,
-          transparent: true,
-          depthTest: false,
-        }),
-      );
-      m.scale.set(21, 4, 1);
-      annotationGroup.add(m);
-      return m;
-    };
-    const apexLabel = addText("APEX", "#fff7c7"),
-      landLabel = addText("LANDING · 0 m", "#ffffff");
-    const guideMaterial = new THREE.LineDashedMaterial({
-      color: "#eaf3e9",
-      dashSize: 1.5,
-      gapSize: 1,
-      transparent: true,
-      opacity: 0.72,
-    });
     let latest: [
       GroundPoint[],
       number,
@@ -368,7 +181,8 @@ export default function Ground({
       ComparisonPath[],
       boolean,
     ] = [points, progress, side, fixed, scientific, others, picking];
-    let lastSide = side;
+    let lastSide = side,
+      wasClose = false;
     const redraw = () => {
       const [input, prog, isSide, isFixed, isScientific, comparisons, canPick] =
         latest;
@@ -382,17 +196,27 @@ export default function Ground({
         aspect = w / h,
         vf = THREE.MathUtils.degToRad(camera.fov),
         hf = 2 * Math.atan(Math.tan(vf / 2) * aspect);
-      if (!isFixed || !camera.position.lengthSq() || lastSide !== isSide) {
+      if (closeRef.current) {
+        camera.position.set(-3.1, 2.1, 4.8);
+        camera.lookAt(0.86, 1.15, 0);
+        wasClose = true;
+      } else if (
+        wasClose ||
+        !isFixed ||
+        !camera.position.lengthSq() ||
+        lastSide !== isSide
+      ) {
         lastSide = isSide;
+        wasClose = false;
         const dist =
             Math.max(
-              (range * 0.62 + 10) / Math.tan(hf / 2),
-              (Math.max(peak.y, 1) * 0.8 + 13) / Math.tan(vf / 2),
+              (Math.max(range, 21) * 0.61 + 6) / Math.tan(hf / 2),
+              (Math.max(peak.y, 1) * 0.78 + 8) / Math.tan(vf / 2),
             ) * 1.12,
           cx = end.x / 2;
         camera.position.set(
-          cx - (isSide ? 0 : dist * 0.3),
-          peak.y * 0.42 + dist * (isSide ? 0.07 : 0.38),
+          cx - (isSide ? 0 : dist * 0.46),
+          peak.y * 0.42 + dist * (isSide ? 0.07 : 0.34),
           dist,
         );
         camera.lookAt(cx, peak.y * 0.4, 0);
@@ -408,8 +232,8 @@ export default function Ground({
           if (!(child instanceof THREE.Mesh)) return;
           const u = i / (n - 1),
             p = sample(path, u);
-          child.position.set(p.x, p.y + 0.88, 0);
-          child.visible = true;
+          child.position.set(p.x, p.y, 0);
+          child.visible = !closeRef.current;
         });
       };
       drawPath(mainPath, pts, 1);
@@ -419,7 +243,7 @@ export default function Ground({
         travelGeo = new THREE.BufferGeometry().setFromPoints(
           Array.from({ length: count }, (_, i) => {
             const p = sample(pts, (t * i) / (count - 1));
-            return new THREE.Vector3(p.x, p.y + 0.88, 0);
+            return new THREE.Vector3(p.x, p.y, 0);
           }),
         );
       let solid = mainPath.userData.solid as THREE.Line | undefined;
@@ -435,85 +259,88 @@ export default function Ground({
         mainPath.userData.solid = solid;
       }
       const bp = sample(pts, t);
-      ball.position.set(bp.x, bp.y + 0.88, 0);
+      ball.scale.setScalar(closeRef.current ? 0.085 : 0.46);
+      ball.position.set(
+        bp.x,
+        Math.max(closeRef.current ? 0.07 : 0.35, bp.y),
+        0,
+      );
       shadow.position.set(bp.x, 0.025, 0);
       marker.position.set(end.x, 0.07, 0);
-      landLabel.position.set(end.x, 2, 0);
-      landLabel.material.map!.needsUpdate = true;
-      // Static sprite objects are reused; only their caption textures change.
-      const textCanvas = landLabel.material.map?.image as
-        HTMLCanvasElement | undefined;
-      if (textCanvas) {
-        const c = textCanvas.getContext("2d");
-        if (c) {
-          c.clearRect(0, 0, textCanvas.width, textCanvas.height);
-          c.font = "bold 48px system-ui";
-          c.fillStyle = "#ffffff";
-          c.strokeStyle = "rgba(14,42,31,.8)";
-          c.lineWidth = 7;
-          const caption = `LANDING · ${end.x.toFixed(2)} m`;
-          c.strokeText(caption, 12, 82);
-          c.fillText(caption, 12, 82);
-          landLabel.material.map!.needsUpdate = true;
+      camera.updateMatrixWorld();
+      const project = (x: number, y: number, z = 0) => {
+        const v = new THREE.Vector3(x, y, z).project(camera);
+        return { x: ((v.x + 1) * w) / 2, y: ((1 - v.y) * h) / 2 };
+      };
+      const start = project(0, 0),
+        dest = project(end.x, 0),
+        top = project(peak.x, peak.y),
+        foot = project(peak.x, 0);
+      const key = [
+        w,
+        h,
+        start.x,
+        start.y,
+        top.x,
+        top.y,
+        dest.x,
+        dest.y,
+        isScientific,
+        canPick,
+        pts[0].y,
+      ].join("/");
+      if (previous !== key) {
+        previous = key;
+        const tag = (x: number, y: number, label: string, bg = "#10382fee") => {
+          const width = label.length * 7.2 + 21;
+          x = Math.min(w - width / 2 - 4, Math.max(width / 2 + 4, x));
+          y = Math.min(h - 20, Math.max(62, y));
+          return `<g transform="translate(${x},${y})"><rect x="${-width / 2}" y="-13" width="${width}" height="26" rx="6" fill="${bg}"/><text fill="white" text-anchor="middle" y="4" font-size="12" font-weight="600">${label}</text></g>`;
+        };
+        let html = "";
+        const line = (x: number, y: number, u: number, v: number) =>
+          `<path d="M${x} ${y}L${u} ${v}" stroke="white" stroke-width="1.35" stroke-dasharray="5 4" opacity=".85"/>`;
+        const stop = project(canPick ? Math.max(50, end.x * 1.4) : end.x, 0);
+        if (!closeRef.current && (isScientific || canPick))
+          html += line(start.x, start.y, stop.x, stop.y);
+        if (isScientific && !closeRef.current) {
+          html += line(top.x, top.y, foot.x, foot.y);
+          const stride =
+            [5, 10, 20, 25, 50, 100, 200].find(
+              (x) => (x * Math.abs(dest.x - start.x)) / range > 60,
+            ) ?? 200;
+          for (let d = 0; d < range - stride * 0.5; d += stride) {
+            const pt = project(d, 0);
+            html += `<path d="M${pt.x} ${pt.y - 4}v9" stroke="white"/><text x="${pt.x}" y="${pt.y + 19}" font-size="12" text-anchor="middle" fill="white" style="paint-order:stroke;stroke:#204830;stroke-width:3">${d} m</text>`;
+          }
+          if (Math.abs(top.x - dest.x) > 120 || top.y < dest.y - 65)
+            html += tag(top.x, top.y - 26, "Peak " + peak.y.toFixed(2) + " m");
+          const first = pts[0] as GroundPoint & { vx?: number; vy?: number };
+          if (
+            first.vx !== undefined &&
+            first.vy !== undefined &&
+            w > 550 &&
+            range > 15
+          ) {
+            const a = Math.atan2(first.vy, first.vx),
+              o = project(0, first.y);
+            const heading = project(Math.cos(a), first.y + Math.sin(a)),
+              screenAngle = Math.atan2(o.y - heading.y, heading.x - o.x),
+              dx = 37 * Math.cos(screenAngle),
+              dy = 37 * Math.sin(screenAngle);
+            html +=
+              `<path d="M${o.x + 37} ${o.y}A37 37 0 0 0 ${o.x + dx} ${o.y - dy}L${o.x} ${o.y}h37" fill="#ffce6844" stroke="#ffe5a3" stroke-width="1.4"/>` +
+              tag(o.x - 31, o.y - 27, ((a * 180) / Math.PI).toFixed(1) + "�");
+          }
         }
-      }
-      if (isScientific || canPick) {
-        const factor = Math.max(
-          0.6,
-          ((camera.position.distanceTo(new THREE.Vector3(end.x / 2, 0, 0)) *
-            Math.tan(vf / 2) *
-            2) /
-            h) *
-            7,
-        );
-        apexLabel.scale.set(5.3 * factor * 4, 4 * factor, 1);
-        landLabel.scale.copy(apexLabel.scale);
-        apexLabel.visible = isScientific;
-        const tex = apexLabel.material.map!;
-        const ctx = (tex.image as HTMLCanvasElement).getContext("2d")!;
-        ctx.clearRect(0, 0, 680, 128);
-        ctx.strokeText("Peak " + peak.y.toFixed(2) + " m", 12, 82);
-        ctx.fillText("Peak " + peak.y.toFixed(2) + " m", 12, 82);
-        tex.needsUpdate = true;
-        apexLabel.position.set(peak.x, peak.y + 3 * factor, 0);
-        landLabel.position.set(
-          Math.max(0, end.x - (w < 550 ? factor * 3 : 0)),
-          2.4 * factor,
-          0,
-        );
-        while (guideGroup.children.length) {
-          const o = guideGroup.children[0];
-          (o as THREE.Line).geometry.dispose();
-          guideGroup.remove(o);
-        }
-        for (let d = 10; d <= range; d += 10) {
-          const g = new THREE.BufferGeometry().setFromPoints([
-            new THREE.Vector3(d, 0.12, -5),
-            new THREE.Vector3(d, 0.12, 5),
-          ]);
-          const line = new THREE.Line(g, guideMaterial);
-          line.computeLineDistances();
-          guideGroup.add(line);
-        }
-        const axisGeom = new THREE.BufferGeometry().setFromPoints([
-          new THREE.Vector3(0, 0.13, 0),
-          new THREE.Vector3(
-            canPick ? Math.max(50, end.x * 1.4) : end.x,
-            0.13,
-            0,
-          ),
-        ]);
-        const ruler = new THREE.Line(axisGeom, guideMaterial);
-        ruler.computeLineDistances();
-        guideGroup.add(ruler);
-      } else {
-        apexLabel.position.set(-10000, -10000, 0);
-        landLabel.position.set(-10000, -10000, 0);
-        while (guideGroup.children.length) {
-          const o = guideGroup.children[0];
-          (o as THREE.Line).geometry.dispose();
-          guideGroup.remove(o);
-        }
+        if (!closeRef.current && (isScientific || canPick))
+          html += tag(
+            dest.x,
+            dest.y - 30,
+            "Landing " + end.x.toFixed(2) + " m",
+            "#842438",
+          );
+        overlay.innerHTML = html;
       }
       comparisons.slice(0, 4).forEach((c, i) => {
         let g = pathGroups[i + 1];
@@ -562,7 +389,7 @@ export default function Ground({
       axisA = new THREE.Vector3(),
       axisB = new THREE.Vector3();
     const click = (e: MouseEvent) => {
-      if (!latest[6]) return;
+      if (closeRef.current || !latest[6]) return;
       const p = latest[0],
         last = p[p.length - 1];
       if (!last) return;
@@ -621,6 +448,7 @@ export default function Ground({
         }
       });
       renderer.dispose();
+      overlay.remove();
       renderer.domElement.remove();
     };
   }, []);

@@ -122,6 +122,8 @@ function Field({
   );
 }
 function App() {
+  const [close, Close] = useState(false);
+  const dialog = React.useRef<HTMLDialogElement>(null);
   const [page, P] = useState("Simulator"),
     [c, C] = useState(initial),
     [target, T] = useState<number | null>(null),
@@ -287,6 +289,7 @@ function App() {
     M("");
     if (!x) {
       S(false);
+      Close(false);
       F(false);
       Rate(1);
       A(false);
@@ -348,7 +351,11 @@ function App() {
         ["First landing", r.range, "m"],
         ["Peak height", r.peak, "m"],
         ["Flight time", r.time, "s"],
-        ["Initial speed", config.speed, "m/s"],
+        [
+          "Landing speed",
+          Math.hypot(r.points.at(-1)!.vx, r.points.at(-1)!.vy),
+          "m/s",
+        ],
       ];
   return (
     <>
@@ -393,7 +400,7 @@ function App() {
                 <h2>
                   <SlidersHorizontal size={18} /> Flight settings
                 </h2>
-                <button title="Reset" onClick={() => restore()}>
+                <button title="Reset all settings" onClick={() => restore()}>
                   <RotateCcw size={17} />
                 </button>
                 <button className="mobile" onClick={() => Drawer(false)}>
@@ -482,21 +489,42 @@ function App() {
                   ))}
                 </select>
               </label>
-              <input
-                className="runname"
-                placeholder="Experiment name (optional)"
-                aria-label="Experiment name"
-                maxLength={48}
-                value={name}
-                onChange={(e) => {
-                  N(e.target.value);
-                  M("");
-                }}
-              />
+              <dialog ref={dialog} className="naming">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    dialog.current?.close();
+                    save();
+                  }}
+                >
+                  <h2>Save experiment</h2>
+                  <label>Experiment name</label>
+                  <input
+                    className="runname"
+                    placeholder="Experiment name (optional)"
+                    aria-label="Experiment name"
+                    maxLength={48}
+                    value={name}
+                    onChange={(e) => {
+                      N(e.target.value);
+                      M("");
+                    }}
+                  />
+                  <div className="row">
+                    <button
+                      type="button"
+                      onClick={() => dialog.current?.close()}
+                    >
+                      Cancel
+                    </button>
+                    <button className="primary">Save</button>
+                  </div>
+                </form>
+              </dialog>
               <button
                 disabled={!valid || pending}
                 className="primary"
-                onClick={save}
+                onClick={() => dialog.current?.showModal()}
               >
                 <Bookmark size={16} />
                 {msg || "Save experiment"}
@@ -514,6 +542,7 @@ function App() {
                       points={r.points}
                       progress={p}
                       side={side}
+                      close={close}
                       fixed={fixed}
                       scientific={science}
                       others={others}
@@ -540,11 +569,18 @@ function App() {
                               (c.wind > 0 ? "→" : "←")}
                       </span>
                       <div className="camera">
-                        {["3D view", "Side view"].map((x, i) => (
+                        {["3D view", "Side view", "Crease"].map((x, i) => (
                           <button
                             key={x}
-                            aria-pressed={side === !!i}
-                            onClick={() => S(!!i)}
+                            aria-pressed={close ? i === 2 : i === Number(side)}
+                            onClick={() => {
+                              S(i === 1);
+                              Close(i === 2);
+                              if (i === 2) {
+                                B(false);
+                                U(0);
+                              }
+                            }}
                           >
                             {x}
                           </button>
@@ -553,8 +589,8 @@ function App() {
                     </div>
                     {science && (
                       <div className="tele">
-                        x {live("x").toFixed(2)} m · h{" "}
-                        {Math.max(0, live("y")).toFixed(2)} m ·{" "}
+                        Distance {live("x").toFixed(2)} m · Height{" "}
+                        {Math.max(0, live("y")).toFixed(2)} m · Speed{" "}
                         {Math.hypot(live("vx"), live("vy")).toFixed(2)} m/s
                       </div>
                     )}
@@ -569,11 +605,18 @@ function App() {
                     >
                       <RotateCcw />
                     </button>
-                    <button aria-label="Play or pause" onClick={() => B(!play)}>
+                    <button
+                      aria-label="Play or pause"
+                      onClick={() => {
+                        Close(false);
+                        B(!play);
+                      }}
+                    >
                       {play ? <Pause /> : <Play />}
                     </button>
                     <button
                       title="Next step"
+                      onClickCapture={() => Close(false)}
                       disabled={p >= 1}
                       onClick={() => {
                         B(false);
@@ -595,6 +638,7 @@ function App() {
                       style={{ "--fill": p * 100 + "%" } as React.CSSProperties}
                       onChange={(e) => {
                         B(false);
+                        Close(false);
                         U(+e.target.value);
                       }}
                     />
