@@ -38,3 +38,21 @@ assert.ok(
     Math.abs(simulate({ ...high, speed: accessible.speed }).range - 500) < 1e-4,
 );
 console.log("physics checks passed");
+import { minimumSpeed } from "./src/physics.ts";
+const runs = [-5, 0, 5].map((wind) => {
+  const config = { ...c, wind };
+  const s = minimumSpeed(config, 60, "RK4");
+  assert.ok(s);
+  assert.ok(
+    Math.abs(
+      simulate({ ...config, speed: s.speed, angle: s.angle }).range - 60,
+    ) < 1e-5,
+  );
+  return s.speed;
+});
+assert.ok(runs[0] > runs[1] && runs[1] > runs[2]);
+const ideal = minimumSpeed({ ...c, height: 0, cd: 0 }, 60, "RK4");
+assert.ok(Math.abs(ideal.angle - 45) < 0.01);
+assert.ok(Math.abs(ideal.speed - Math.sqrt(60 * 9.80665)) < 1e-5);
+assert.equal(minimumSpeed(c, 700, "RK4"), null);
+console.log("reverse checks passed");

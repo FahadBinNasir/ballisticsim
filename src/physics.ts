@@ -157,3 +157,65 @@ export function firstStages(c: Config, method: string, h: number) {
     k3 = deriv(add(s, k2, h / 2), c);
   return [k1, k2, k3, deriv(add(s, k3, h), c)];
 }
+
+// Compare feasible angles first, then refine around the lowest-speed candidate.
+export function minimumSpeed(c: Config, target: number, method: string) {
+  const at = (angle: number) => {
+    const result = solveDetailed({ ...c, angle }, target, method);
+    return result && Math.abs(result.residual) < 1e-5
+      ? { ...result, angle }
+      : null;
+  };
+  let best: ReturnType<typeof at> = null;
+  function score(angle: number) {
+    const shot = at(angle);
+    if (shot && (!best || shot.speed < best.speed)) best = shot;
+    return shot?.speed ?? Infinity;
+  }
+  function refine(lo: number, hi: number, fn: (a: number) => number) {
+    const ratio = (Math.sqrt(5) - 1) / 2;
+    let a = hi - ratio * (hi - lo),
+      b = lo + ratio * (hi - lo),
+      fa = fn(a),
+      fb = fn(b);
+    for (let i = 0; i < 23; i++) {
+      if (fa <= fb) {
+        hi = b;
+        b = a;
+        fb = fa;
+        a = hi - ratio * (hi - lo);
+        fa = fn(a);
+      } else {
+        lo = a;
+        a = b;
+        fa = fb;
+        b = lo + ratio * (hi - lo);
+        fb = fn(b);
+      }
+    }
+    return (lo + hi) / 2;
+  }
+  let seed = 5,
+    lowest = Infinity;
+  for (let a = 5; a <= 80; a += 5) {
+    const v = score(a);
+    if (v < lowest) {
+      seed = a;
+      lowest = v;
+    }
+  }
+  if (!best) {
+    // A target near the maximum can have a very narrow feasible interval.
+    seed = refine(
+      5,
+      80,
+      (angle) => -simulate({ ...c, angle, speed: 80 }, method).range,
+    );
+    score(seed);
+  }
+  if (best) {
+    refine(Math.max(5, seed - 5), seed, score);
+    refine(seed, Math.min(80, seed + 5), score);
+  }
+  return best as ReturnType<typeof at>;
+}

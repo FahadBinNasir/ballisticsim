@@ -866,3 +866,27 @@ aside select {
     display: none;
   }
 }
+.reverse p,
+.resultnote {
+  font-size: 14px;
+  line-height: 1.45;
+}
+.reverse input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+}
+.reverse .toggle button {
+  font-size: 13px;
+  padding: 9px 4px;
+}
+.resultnote {
+  padding: 10px 0;
+  color: var(--green);
+}
+.resultnote p {
+  margin: 4px 0;
+}
+.reverse .toggle {
+  margin-bottom: 12px;
+}
+@media(min-width:1001px){.reverseResults .view{height:clamp(275px,calc(100dvh - 430px),660px)}.reverseResults .stats{padding:10px 0}.reverseResults .resultnote{font-size:13px;padding:6px 0}}

@@ -15,7 +15,7 @@ import {
 import Ground from "./Ground";
 import Analysis from "./Analysis";
 import Records, { type Run } from "./Records";
-import { simulate, solveDetailed, type Config } from "./physics";
+import { simulate, minimumSpeed, solveDetailed, type Config } from "./physics";
 import { ball } from "./data.json";
 import "./style.css";
 const initial = {
@@ -149,14 +149,44 @@ function App() {
     }
   });
   const inverse = target !== null;
+  const [manual, Manual] = useState(false);
+  const [windOn, WindOn] = useState(false);
+  const [direction, Direction] = useState(1);
+  const automatic = inverse && !manual;
+  const conditions = useMemo(
+    () => ({ ...c, wind: c.cd && (!inverse || windOn) ? c.wind : 0 }),
+    [c, inverse, windOn],
+  );
+  const calm = useMemo(
+    () =>
+      target !== null && conditions.wind
+        ? manual
+          ? solveDetailed({ ...conditions, wind: 0 }, target, method)
+          : minimumSpeed({ ...conditions, wind: 0 }, target, method)
+        : null,
+    [conditions, method, target, manual],
+  );
+
   const solver = useMemo(
-    () => (target === null ? null : solveDetailed(c, target, method)),
-    [c, target, method],
+    () =>
+      target === null
+        ? null
+        : manual
+          ? solveDetailed(conditions, target, method)
+          : minimumSpeed(conditions, target, method),
+    [conditions, target, method, manual],
   );
   const valid = !inverse || !!solver;
   const config = useMemo(
-    () => (solver ? { ...c, speed: solver.speed } : c),
-    [c, solver],
+    () =>
+      solver
+        ? {
+            ...conditions,
+            speed: solver.speed,
+            angle: "angle" in solver ? Number(solver.angle) : conditions.angle,
+          }
+        : conditions,
+    [conditions, solver],
   );
   const r = useMemo(() => simulate(config, method), [config, method]);
   const others = useMemo(
@@ -220,6 +250,7 @@ function App() {
     if (!valid || pending) return;
     const item = {
       c: config,
+      automatic,
       name: name.trim(),
       date: new Date().toISOString(),
       method,
@@ -282,6 +313,9 @@ function App() {
     Method(x?.method || "RK4");
     N(x?.name || "");
     T(x?.target ?? null);
+    Manual(x?.target != null && !x.automatic);
+    WindOn(!!x?.c.wind);
+    Direction((x?.c.wind || 0) < 0 ? -1 : 1);
     V((v) => v + 1);
     P("Simulator");
     B(false);
@@ -327,8 +361,9 @@ function App() {
     <div className="fail">
       <h2>Target outside the solved range</h2>
       <p>
-        No speed between 0.1 and 80 m/s reaches {target?.toFixed(2)} m at{" "}
-        {c.angle}°. Change the distance or launch angle.
+        No solution found for {target?.toFixed(2)} m within 0.1–80 m/s{" "}
+        {automatic ? "and 5–80°" : "at " + c.angle + "°"}. Try a different
+        distance or adjust the conditions.
       </p>
       <button
         onClick={() => {
@@ -340,12 +375,44 @@ function App() {
       </button>
     </div>
   );
+  const bLast = r.points.at(-1)!;
+  const numerical = (
+    <>
+      {" "}
+      <label>
+        Method
+        <select
+          aria-label="Method"
+          value={method}
+          onChange={(e) => Method(e.target.value)}
+        >
+          {methods.map((m) => (
+            <option key={m}>{m}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Time step
+        <select
+          aria-label="Time step"
+          value={c.dt}
+          onChange={(e) => C({ ...c, dt: +e.target.value })}
+        >
+          {[0.01, 0.025, 0.05, 0.1, 0.2].map((x) => (
+            <option key={x} value={x}>
+              {x} s
+            </option>
+          ))}
+        </select>
+      </label>
+    </>
+  );
   const stats = inverse
     ? [
         ["Required speed", config.speed, "m/s"],
-        ["Peak height", r.peak, "m"],
+        ["Launch angle", config.angle, "°"],
         ["Flight time", r.time, "s"],
-        ["Target residual", Math.abs(r.range - target), "m"],
+        ["First landing", r.range, "m"],
       ]
     : [
         ["First landing", r.range, "m"],
@@ -408,14 +475,18 @@ function App() {
                 </button>
               </div>
               <div className="toggle">
-                {["Forward", "Find speed"].map((x, i) => (
+                {["Forward", "Reverse"].map((x, i) => (
                   <button
                     key={x}
                     className={inverse === !!i ? "active" : ""}
                     onClick={() => {
                       if (!!i === inverse) return;
-                      if (i) T(Math.max(0.001, r.range));
-                      else {
+                      if (i) {
+                        Manual(false);
+                        WindOn(!!conditions.wind);
+                        Direction(c.wind < 0 ? -1 : 1);
+                        T(Math.max(0.001, r.range));
+                      } else {
                         C(config);
                         T(null);
                       }
@@ -439,16 +510,99 @@ function App() {
               ) : (
                 field("speed", "Initial speed", 0.1, 80, "m/s")
               )}
-              {field("angle", "Launch angle", 5, 80, "°")}
-              {field("height", "Release height", 0.1, 3, "m")}
-              {field("wind", "Wind speed", -10, 10, "m/s")}
-              <small>
-                {c.cd
-                  ? "− Headwind · + Tailwind"
-                  : "Wind has no effect with drag disabled."}
-              </small>
-              <details>
-                <summary>Cricket ball &amp; air</summary>
+              {inverse ? (
+                <div className="reverse">
+                  <p>
+                    {automatic
+                      ? "Find the lowest launch speed and its angle."
+                      : "Calculate speed at your chosen angle."}
+                  </p>
+                  <label>
+                    Include wind
+                    <input
+                      type="checkbox"
+                      disabled={!c.cd}
+                      checked={windOn && !!c.cd}
+                      onChange={(e) => {
+                        WindOn(e.target.checked);
+                        C({
+                          ...c,
+                          wind: e.target.checked
+                            ? direction * (Math.abs(c.wind) || 5)
+                            : 0,
+                        });
+                      }}
+                    />
+                  </label>
+                  {!c.cd ? (
+                    <small>Wind has no effect with drag disabled.</small>
+                  ) : windOn ? (
+                    <>
+                      <Field
+                        label="Wind speed"
+                        unit="m/s"
+                        value={Math.abs(c.wind)}
+                        min={0}
+                        max={10}
+                        defaultValue={5}
+                        change={(v) => C({ ...c, wind: v * direction })}
+                      />
+                      <div className="toggle">
+                        {["← Headwind", "Tailwind →"].map((l, i) => (
+                          <button
+                            key={l}
+                            className={direction === 2 * i - 1 ? "active" : ""}
+                            onClick={() => {
+                              Direction(2 * i - 1);
+                              C({ ...c, wind: (2 * i - 1) * Math.abs(c.wind) });
+                            }}
+                          >
+                            {l}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <small>Still air · Drag remains active</small>
+                  )}
+                  <small>
+                    {c.height} m release · {c.mass} g · {c.diameter} mm · Cd{" "}
+                    {c.cd}
+                  </small>
+                </div>
+              ) : (
+                <>
+                  {field("angle", "Launch angle", 5, 80, "°")}
+                  {field("height", "Release height", 0.1, 3, "m")}
+                  {field("wind", "Wind speed", -10, 10, "m/s")}
+                  <small>
+                    {c.cd
+                      ? "− Headwind · + Tailwind"
+                      : "Wind has no effect with drag disabled."}
+                  </small>
+                </>
+              )}
+              <details key={inverse ? "reverse" : "forward"}>
+                <summary>
+                  {inverse ? "Advanced settings" : "Cricket ball & air"}
+                </summary>
+                {inverse && (
+                  <>
+                    <label>
+                      Lock launch angle
+                      <input
+                        type="checkbox"
+                        checked={manual}
+                        onChange={(e) => {
+                          Manual(e.target.checked);
+                          C({ ...c, angle: config.angle });
+                        }}
+                      />
+                    </label>
+                    {manual && field("angle", "Launch angle", 5, 80, "°")}
+                    {field("height", "Release height", 0.1, 3, "m")}
+                  </>
+                )}
                 {field("mass", "Mass", 100, 200, "g")}
                 {field("diameter", "Diameter", 55, 85, "mm")}
                 {field("cd", "Drag coefficient", 0, 0.7, "")}
@@ -462,33 +616,9 @@ function App() {
                   {ball.circumference_mm.join("–")} mm. Other values are
                   experimental.
                 </p>
+                {inverse && numerical}
               </details>
-              <label>
-                Method
-                <select
-                  aria-label="Method"
-                  value={method}
-                  onChange={(e) => Method(e.target.value)}
-                >
-                  {methods.map((m) => (
-                    <option key={m}>{m}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Time step
-                <select
-                  aria-label="Time step"
-                  value={c.dt}
-                  onChange={(e) => C({ ...c, dt: +e.target.value })}
-                >
-                  {[0.01, 0.025, 0.05, 0.1, 0.2].map((x) => (
-                    <option key={x} value={x}>
-                      {x} s
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {!inverse && numerical}{" "}
               <dialog ref={dialog} className="naming">
                 <form
                   onSubmit={(e) => {
@@ -530,10 +660,10 @@ function App() {
                 {msg || "Save experiment"}
               </button>
             </aside>
-            <div className="right">
+            <div className={inverse?"right reverseResults":"right"}>
               <button className="mobile edit" onClick={() => Drawer(true)}>
                 <SlidersHorizontal size={16} />{" "}
-                {inverse ? "Find speed" : "Forward"} · Edit settings
+                {inverse ? "Reverse" : "Forward"} · Edit settings
               </button>
               {valid ? (
                 <>
@@ -562,9 +692,9 @@ function App() {
                         <Wind size={16} />
                         {!c.cd
                           ? "Drag off"
-                          : !c.wind
+                          : !conditions.wind
                             ? "Calm"
-                            : Math.abs(c.wind) +
+                            : Math.abs(conditions.wind) +
                               " m/s " +
                               (c.wind > 0 ? "→" : "←")}
                       </span>
@@ -711,18 +841,33 @@ function App() {
                   </div>
                   <footer>
                     {inverse
-                      ? "Pick a distance on the marked axis. The angle stays fixed."
-                      : "Switch to Find speed to target the first bounce."}
+                      ? automatic ? "Pick a distance on the axis to optimize speed and angle." : "Pick a distance on the marked axis. The angle stays fixed."
+                      : "Switch to Reverse to target the first bounce."}
                     <b>
                       {method} · {c.dt} s
                     </b>
                   </footer>
                   {solver && (
-                    <p>
-                      Bisection · {solver.iterations} iterations · First contact
-                      at {r.range.toFixed(3)} m. Residual uses the full speed
-                      before rounding.
-                    </p>
+                    <div className="resultnote">
+                      <strong>
+                        {automatic ? "Minimum speed estimate" : "Fixed angle"} ·{" "}
+                        {config.angle.toFixed(2)}°
+                      </strong>{" "}
+                      · Peak {r.peak.toFixed(2)} m · Landing speed{" "}
+                      {Math.hypot(bLast.vx, bLast.vy).toFixed(2)} m/s · Target
+                      error {Math.abs(solver.residual).toExponential(2)} m
+                      {calm && (
+                        <p>
+                          Still air: {calm.speed.toFixed(2)} m/s at{" "}
+                          {("angle" in calm
+                            ? Number(calm.angle)
+                            : config.angle
+                          ).toFixed(2)}
+                          °. With wind, speed changes by{" "}
+                          {(config.speed - calm.speed).toFixed(2)} m/s.
+                        </p>
+                      )}
+                    </div>
                   )}
                 </>
               ) : (

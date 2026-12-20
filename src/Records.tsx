@@ -9,9 +9,14 @@ export type Run = {
   name?: string;
   target?: number | null;
   method?: string;
+  automatic?: boolean;
 };
 const values = (x: Run) => [
-  x.target == null ? "Forward" : "Find speed",
+  x.target == null
+    ? "Forward"
+    : x.automatic
+      ? "Reverse · minimum speed"
+      : "Reverse · fixed angle",
   x.target ?? "",
   x.method || "RK4",
   x.c.speed,

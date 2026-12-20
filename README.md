@@ -10,7 +10,7 @@ We built this simulator for our Numerical Analysis lab (GSL-321) at Bahria Unive
 
 1. In **Forward**, type a speed and angle or drag the sliders. Press play, then scrub through the flight to inspect the arc.
 2. Open **Cricket ball & air** to change the mass, diameter or drag coefficient. Positive wind blows in the direction of the shot.
-3. Choose **Find speed** and enter a landing distance, or click the marked distance axis. The solver keeps the angle fixed and searches between 0.1 and 80 m/s.
+3. Choose **Reverse** and enter the first landing distance. The app estimates the minimum launch speed across 5–80° and recommends an angle. Wind is optional. Still air retains drag. Use **Advanced settings** to lock the angle or adjust the experiment.
 4. Save a run, change one setting and save again. **History** lets you restore runs and export the comparison as CSV.
 
 ## Run locally
