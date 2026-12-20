@@ -9,10 +9,12 @@ import {
   Box,
   ChartSpline,
   History,
+  Info,
   Wind,
   SlidersHorizontal,
 } from "lucide-react";
 import Ground from "./Ground";
+import Information from "./Information";
 import Analysis from "./Analysis";
 import Records, { type Run } from "./Records";
 import { simulate, minimumSpeed, solveDetailed, type Config } from "./physics";
@@ -432,14 +434,14 @@ function App() {
           BallisticSim
         </strong>
         <nav>
-          {["Simulator", "Analysis", "History"].map((x, i) => (
+          {["Simulator", "Analysis", "History", "Information"].map((x, i) => (
             <button
               key={x}
               aria-current={page === x ? "page" : undefined}
               className={page === x ? "active" : ""}
               onClick={() => P(x)}
             >
-              {React.createElement([Box, ChartSpline, History][i], {
+              {React.createElement([Box, ChartSpline, History, Info][i], {
                 size: 17,
               })}
               {x}
@@ -449,7 +451,9 @@ function App() {
         <small>Cricket flight lab</small>
       </header>
       <main>
-        {page === "History" ? (
+        {page === "Information" ? (
+          <Information />
+        ) : page === "History" ? (
           <Records
             {...{ runs, restore, remove, status }}
             open={() => P("Simulator")}
@@ -660,7 +664,7 @@ function App() {
                 {msg || "Save experiment"}
               </button>
             </aside>
-            <div className={inverse?"right reverseResults":"right"}>
+            <div className={inverse ? "right reverseResults" : "right"}>
               <button className="mobile edit" onClick={() => Drawer(true)}>
                 <SlidersHorizontal size={16} />{" "}
                 {inverse ? "Reverse" : "Forward"} · Edit settings
@@ -841,7 +845,9 @@ function App() {
                   </div>
                   <footer>
                     {inverse
-                      ? automatic ? "Pick a distance on the axis to optimize speed and angle." : "Pick a distance on the marked axis. The angle stays fixed."
+                      ? automatic
+                        ? "Pick a distance on the axis to optimize speed and angle."
+                        : "Pick a distance on the marked axis. The angle stays fixed."
                       : "Switch to Reverse to target the first bounce."}
                     <b>
                       {method} · {c.dt} s
